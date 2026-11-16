@@ -27,6 +27,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/reviews/reviews.component').then(m => m.ReviewsComponent)
   },
   {
+    path: 'reviews-test',
+    loadComponent: () => import('./pages/reviews-test/reviews-test.component').then(m => m.ReviewsTestComponent)
+  },
+  {
     path: 'faq',
     loadComponent: () => import('./pages/faq/faq.component').then(m => m.FAQComponent)
   },
@@ -76,6 +80,11 @@ export const routes: Routes = [
   {
     path: 'admin/jaunumi',
     loadComponent: () => import('./admin/newsletter-signups/newsletter-signups.component').then(m => m.AdminNewsletterSignupsComponent),
+    canActivate: [AuthGuard]
+  },
+  {
+    path: 'admin/atsauksmes',
+    loadComponent: () => import('./admin/reviews-settings/reviews-settings.component').then(m => m.AdminReviewsSettingsComponent),
     canActivate: [AuthGuard]
   },
   // Canonical SEO-friendly trip URL (title-slug + start date, no id) — must stay

@@ -1,19 +1,20 @@
-import { Component, OnDestroy, OnInit, HostListener } from '@angular/core';
+import { Component, OnDestroy, OnInit, HostListener, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { CommonModule } from '@angular/common';
+
 import { Subscription } from 'rxjs';
 import { AdminStateService } from '../../services/admin-state.service';
 
 @Component({
-  selector: 'app-navbar',
-  standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive],
-  template: `
-    <nav class="navbar navbar-expand-lg fixed-top border-bottom"
-         [class.navbar-admin]="isAdmin"
-         [class.navbar-light]="!isAdmin"
-         [style.background-color]="isAdmin ? 'rgba(105, 70, 5, 0.95)' : 'rgba(255,255,255,0.5)'"
-         style="backdrop-filter: blur(6px);">
+    selector: 'app-navbar',
+    imports: [RouterLink, RouterLinkActive],
+    template: `
+    <nav class="navbar fixed-top border-bottom"
+      [class.navbar-expand-lg]="!isAdmin"
+      [class.navbar-expand-xxl]="isAdmin"
+      [class.navbar-admin]="isAdmin"
+      [class.navbar-light]="!isAdmin"
+      [style.background-color]="isAdmin ? 'rgba(105, 70, 5, 0.95)' : 'rgba(255,255,255,0.5)'"
+      style="backdrop-filter: blur(6px);">
       <div class="container">
         <a class="navbar-brand fw-bold fs-5" routerLink="/">
           <span [class.brand-name]="!isAdmin" [class.brand-name-admin]="isAdmin">BRĪVA DIENA</span>
@@ -59,34 +60,50 @@ import { AdminStateService } from '../../services/admin-state.service';
                 BUJ
               </a>
             </li>
-
+    
             <!-- Pieteikties button -->
             <li class="nav-item ms-1">
               <a class="btn btn-register" routerLink="/registration" (click)="closeMenu()">PIETEIKTIES</a>
             </li>
-
+    
             <!-- Admin nav links — visible when logged in -->
-            <li class="nav-item ms-1" *ngIf="isAdmin">
-              <a class="nav-link nav-link-admin" routerLink="/admin/dashboard" routerLinkActive="active" (click)="closeMenu()">Sākums</a>
-            </li>
-            <li class="nav-item ms-1" *ngIf="isAdmin">
-              <a class="nav-link nav-link-admin" routerLink="/admin/trips" routerLinkActive="active" (click)="closeMenu()">Ceļojumi</a>
-            </li>
-            <li class="nav-item ms-1" *ngIf="isAdmin">
-              <a class="nav-link nav-link-admin" routerLink="/admin/registrations" routerLinkActive="active" (click)="closeMenu()">Pieteikumi</a>
-            </li>
-            <li class="nav-item ms-1" *ngIf="isAdmin">
-              <a class="nav-link nav-link-admin" routerLink="/admin/jaunumi" routerLinkActive="active" (click)="closeMenu()">Jaunumi</a>
-            </li>
-            <li class="nav-item ms-1" *ngIf="isAdmin">
-              <button class="btn btn-sm btn-outline-admin" (click)="logout()">Iziet</button>
-            </li>
+            @if (isAdmin) {
+              <li class="nav-item ms-1 nav-item-admin nav-item-admin-first">
+                <a class="nav-link nav-link-admin" routerLink="/admin/dashboard" routerLinkActive="active" (click)="closeMenu()">Sākums</a>
+              </li>
+            }
+            @if (isAdmin) {
+              <li class="nav-item ms-1 nav-item-admin">
+                <a class="nav-link nav-link-admin" routerLink="/admin/trips" routerLinkActive="active" (click)="closeMenu()">Ceļojumi</a>
+              </li>
+            }
+            @if (isAdmin) {
+              <li class="nav-item ms-1 nav-item-admin">
+                <a class="nav-link nav-link-admin" routerLink="/admin/registrations" routerLinkActive="active" (click)="closeMenu()">Pieteikumi</a>
+              </li>
+            }
+            @if (isAdmin) {
+              <li class="nav-item ms-1 nav-item-admin">
+                <a class="nav-link nav-link-admin" routerLink="/admin/jaunumi" routerLinkActive="active" (click)="closeMenu()">Jaunumi</a>
+              </li>
+            }
+            @if (isAdmin) {
+              <li class="nav-item ms-1 nav-item-admin">
+                <a class="nav-link nav-link-admin" routerLink="/admin/atsauksmes" routerLinkActive="active" (click)="closeMenu()">Atsauksmes</a>
+              </li>
+            }
+            @if (isAdmin) {
+              <li class="nav-item ms-1">
+                <button class="btn btn-sm btn-outline-admin" (click)="logout()">Iziet</button>
+              </li>
+            }
           </ul>
         </div>
       </div>
     </nav>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     /* Backdrop overlay - HIDDEN */
     .navbar-backdrop {
       display: none !important;
@@ -110,6 +127,7 @@ import { AdminStateService } from '../../services/admin-state.service';
       transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
       box-shadow: none;
       overflow-y: auto;
+      overflow-x: hidden;
       flex-basis: auto !important;
       display: flex !important;
       min-width: 280px;
@@ -153,6 +171,17 @@ import { AdminStateService } from '../../services/admin-state.service';
 
     .navbar-collapse-custom .nav-item.ms-1 {
       margin-left: 0 !important;
+    }
+
+    /* Admin links: lined up with the public links, under a divider */
+    .navbar-collapse-custom .nav-item.nav-item-admin {
+      margin-left: 30px !important;
+    }
+
+    .navbar-collapse-custom .nav-item-admin-first {
+      margin-top: 14px;
+      padding-top: 6px;
+      border-top: 1px solid #e6dcd7;
     }
 
     .navbar-collapse-custom .nav-link {
@@ -314,13 +343,16 @@ import { AdminStateService } from '../../services/admin-state.service';
       color: #fff;
     }
 
-    /* Responsive adjustments */
+    /* Responsive adjustments.
+       The horizontal menu needs more room when an admin is logged in (six extra items), so it
+       starts at 1400px for admins and at 992px for visitors. Below that, the slide-in menu is used.
+       The two blocks are the same rules for the two cases: change them together. */
     @media (min-width: 992px) {
-      .navbar-toggler {
+      .navbar:not(.navbar-admin) .navbar-toggler {
         display: none !important;
       }
 
-      .navbar-collapse-custom {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom {
         display: flex !important;
         position: static;
         max-width: none;
@@ -332,63 +364,152 @@ import { AdminStateService } from '../../services/admin-state.service';
         padding: 0 !important;
         flex-basis: auto;
         overflow-y: visible;
+        overflow-x: visible;
         backdrop-filter: none !important;
       }
 
-      .container {
+      .navbar:not(.navbar-admin) .container {
         background: transparent !important;
         backdrop-filter: none !important;
       }
 
-      .navbar-collapse-custom .navbar-nav {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .navbar-nav {
         flex-direction: row !important;
         gap: 1rem !important;
         background: transparent !important;
         backdrop-filter: none !important;
       }
 
-      .navbar-collapse-custom .nav-item {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .nav-item {
         width: auto !important;
         margin-left: 1rem !important;
         padding: 0 !important;
         background: transparent !important;
       }
 
-      .navbar-collapse-custom .nav-link {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .nav-link {
         padding: 0;
         border-bottom: none;
       }
 
-      .navbar-collapse-custom .btn {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .btn {
         width: auto;
         margin-top: 0;
       }
 
       /* On desktop brown navbar, Iziet uses white */
-      .btn-outline-admin {
+      .navbar:not(.navbar-admin) .btn-outline-admin {
         color: rgba(255, 255, 255, 0.88);
         border-color: rgba(255, 255, 255, 0.7);
       }
-      .btn-outline-admin:hover {
+      .navbar:not(.navbar-admin) .btn-outline-admin:hover {
         background-color: rgba(255, 255, 255, 0.15);
         color: #fff;
         border-color: #fff;
       }
 
-      .navbar-backdrop {
+      .navbar:not(.navbar-admin) .navbar-backdrop {
         display: none !important;
       }
 
       /* On desktop, admin links are white (brown navbar background) */
-      .navbar-collapse-custom .nav-link-admin {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .nav-link-admin {
         color: rgba(255, 255, 255, 0.88) !important;
         border-bottom: none;
       }
-      .navbar-collapse-custom .nav-link-admin:hover,
-      .navbar-collapse-custom .nav-link-admin.active {
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .nav-link-admin:hover,
+      .navbar:not(.navbar-admin) .navbar-collapse-custom .nav-link-admin.active {
         color: #fff !important;
       }
     }
+
+    @media (min-width: 1400px) {
+      .navbar-admin .navbar-collapse-custom .nav-item-admin-first {
+        margin-top: 0;
+        border-top: none;
+      }
+
+      .navbar-admin .navbar-toggler {
+        display: none !important;
+      }
+
+      .navbar-admin .navbar-collapse-custom {
+        display: flex !important;
+        position: static;
+        max-width: none;
+        height: auto;
+        width: auto;
+        background: transparent !important;
+        border: none !important;
+        transform: none !important;
+        padding: 0 !important;
+        flex-basis: auto;
+        overflow-y: visible;
+        overflow-x: visible;
+        backdrop-filter: none !important;
+      }
+
+      .navbar-admin .container {
+        background: transparent !important;
+        backdrop-filter: none !important;
+      }
+
+      .navbar-admin .navbar-collapse-custom .navbar-nav {
+        flex-direction: row !important;
+        gap: 0.25rem !important;
+        background: transparent !important;
+        backdrop-filter: none !important;
+      }
+
+      .navbar-admin .navbar-collapse-custom .nav-item {
+        width: auto !important;
+        margin-left: 0.55rem !important;
+        padding: 0 !important;
+        background: transparent !important;
+      }
+
+      .navbar-admin .navbar-collapse-custom .nav-link {
+        padding: 0;
+        border-bottom: none;
+        /* Twelve items share the bar: slightly smaller and closer than the visitor menu */
+        font-size: 0.86rem;
+        white-space: nowrap;
+      }
+
+      .navbar-admin .navbar-collapse-custom .btn {
+        width: auto;
+        margin-top: 0;
+      }
+
+      /* On desktop brown navbar, Iziet uses white */
+      .navbar-admin .btn-outline-admin {
+        color: rgba(255, 255, 255, 0.88);
+        border-color: rgba(255, 255, 255, 0.7);
+      }
+      .navbar-admin .btn-outline-admin:hover {
+        background-color: rgba(255, 255, 255, 0.15);
+        color: #fff;
+        border-color: #fff;
+      }
+
+      .navbar-admin .navbar-backdrop {
+        display: none !important;
+      }
+
+      /* On desktop, admin links are white (brown navbar background) */
+      .navbar-admin .navbar-collapse-custom .nav-link-admin {
+        color: rgba(255, 255, 255, 0.88) !important;
+        border-bottom: none;
+      }
+      .navbar-admin .navbar-collapse-custom .nav-link-admin:hover,
+      .navbar-admin .navbar-collapse-custom .nav-link-admin.active {
+        color: #fff !important;
+      }
+    }
+
+    /* The menu button on the brown admin bar */
+    .navbar-admin .navbar-toggler { border-color: rgba(255, 255, 255, 0.6); }
+    .navbar-admin .navbar-toggler-icon { filter: invert(1) brightness(2); }
   `]
 })
 export class NavbarComponent implements OnInit, OnDestroy {

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { RouterLink, ActivatedRoute } from '@angular/router';
@@ -9,216 +9,251 @@ import { PdfService } from '../../shared/services/pdf.service';
 import { Trip } from '../../shared/models/trip.model';
 
 @Component({
-  selector: 'app-registration',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
-  template: `
+    selector: 'app-registration',
+    imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
+    template: `
     <div class="reg-page">
       <div class="container py-5">
-
+    
         <!-- Success State -->
-        <div *ngIf="success" class="success-card mx-auto">
-          <div class="success-icon">&#10003;</div>
-          <h2 class="success-title">Paldies par pieteikumu!</h2>
-          <p class="success-text">Tavs pieteikums ir saņemts! Tuvākās darba dienas laikā Tu saņemtsi epastā rēķinu par ceļojumu un līgumu. Jautājumu gadījumā raksti: info&#64;brivadiena.lv vai 29784777</p>
-          <a routerLink="/trips" class="btn btn-primary mt-2">Atpakaļ uz ceļojumiem</a>
-        </div>
-
+        @if (success) {
+          <div class="success-card mx-auto">
+            <div class="success-icon">&#10003;</div>
+            <h2 class="success-title">Paldies par pieteikumu!</h2>
+            <p class="success-text">Tavs pieteikums ir saņemts! Tuvākās darba dienas laikā Tu saņemtsi epastā rēķinu par ceļojumu un līgumu. Jautājumu gadījumā raksti: info&#64;brivadiena.lv vai 29784777</p>
+            <a routerLink="/trips" class="btn btn-primary mt-2">Atpakaļ uz ceļojumiem</a>
+          </div>
+        }
+    
         <!-- Form -->
-        <div *ngIf="!success" class="reg-card mx-auto">
-
-          <!-- Header -->
-          <div class="reg-header">
-            <h2 class="reg-title">PIETEIKŠANĀS CEĻOJUMAM</h2>
-            <p *ngIf="trip" class="reg-subtitle">{{ trip.name }} &nbsp;&bull;&nbsp; {{ trip.startDate | date:'dd.MM.yyyy' }} &ndash; {{ trip.endDate | date:'dd.MM.yyyy' }}</p>
-          </div>
-
-          <!-- Trip selector -->
-          <div class="trip-selector-wrap" *ngIf="noPresetTrip && trips.length > 0">
-            <label class="field-label mb-1">Izvēlēties ceļojumu <span class="req">*</span></label>
-            <select class="form-select field-input" [(ngModel)]="selectedTripId" (ngModelChange)="onTripChange($event)" [ngModelOptions]="{standalone: true}">
-              <option *ngFor="let t of trips" [value]="t.id">{{ t.name }} ({{ t.startDate | date:'dd.MM.yyyy' }})</option>
-            </select>
-          </div>
-
-          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-
-            <!-- Personal Info -->
-            <div class="form-section">
-              <h5 class="section-label">Personas dati</h5>
-              <div class="row g-3">
-                <div class="col-sm-6">
-                  <label class="field-label">Vārds <span class="req">*</span></label>
-                  <input formControlName="firstName" type="text" class="form-control field-input"
-                    [class.is-invalid]="submitted && f['firstName'].errors" placeholder="Jānis" />
-                  <div *ngIf="submitted && f['firstName'].errors" class="invalid-feedback">
-                    Lūdzu ievadiet vārdu.
-                  </div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="field-label">Uzvārds <span class="req">*</span></label>
-                  <input formControlName="lastName" type="text" class="form-control field-input"
-                    [class.is-invalid]="submitted && f['lastName'].errors" placeholder="Bērziņš" />
-                  <div *ngIf="submitted && f['lastName'].errors" class="invalid-feedback">
-                    Lūdzu ievadiet uzvārdu.
-                  </div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="field-label">Telefons <span class="req">*</span></label>
-                  <input formControlName="phone" type="tel" class="form-control field-input"
-                    [class.is-invalid]="submitted && f['phone'].errors" placeholder="+371 20000000" />
-                  <div *ngIf="submitted && f['phone'].errors" class="invalid-feedback">
-                    Lūdzu ievadiet derīgu tālruņa numuru.
-                  </div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="field-label">E-pasts <span class="req">*</span></label>
-                  <input formControlName="email" type="email" class="form-control field-input"
-                    [class.is-invalid]="submitted && f['email'].errors" placeholder="janis@example.lv" />
-                  <div *ngIf="submitted && f['email'].errors" class="invalid-feedback">
-                    Lūdzu ievadiet derīgu e-pasta adresi.
-                  </div>
-                </div>
-              </div>
+        @if (!success) {
+          <div class="reg-card mx-auto">
+            <!-- Header -->
+            <div class="reg-header">
+              <h2 class="reg-title">PIETEIKŠANĀS CEĻOJUMAM</h2>
+              @if (trip) {
+                <p class="reg-subtitle">{{ trip.name }} &nbsp;&bull;&nbsp; {{ trip.startDate | date:'dd.MM.yyyy' }} &ndash; {{ trip.endDate | date:'dd.MM.yyyy' }}</p>
+              }
             </div>
-
-            <!-- Identification -->
-            <div class="form-section">
-              <h5 class="section-label">Identifikācija</h5>
-              <div class="row g-3">
-                <div class="col-12">
-                  <label class="field-label">Personas kods <span class="req">*</span></label>
-                  <input formControlName="personalIdNumber" type="text" class="form-control field-input"
-                    [class.is-invalid]="submitted && f['personalIdNumber'].errors" placeholder="XXXXXX-XXXXX" />
-                  <div *ngIf="submitted && f['personalIdNumber'].errors" class="invalid-feedback">
-                    Lūdzu ievadiet personas kodu.
-                  </div>
-                </div>
-                <div class="col-sm-6">
-                  <label class="field-label">ID vai pases numurs <span class="optional">(nav obligāts)</span></label>
-                  <input formControlName="passportNumber" type="text" class="form-control field-input"
-                    placeholder="AB1234567" />
-                </div>
-                <div class="col-sm-6">
-                  <label class="field-label">Derīguma termiņš <span class="optional">(nav obligāts)</span></label>
-                  <input formControlName="passportExpiryDate" type="date" class="form-control field-input" />
-                </div>
+            <!-- Trip selector -->
+            @if (noPresetTrip && trips.length > 0) {
+              <div class="trip-selector-wrap">
+                <label class="field-label mb-1">Izvēlēties ceļojumu <span class="req">*</span></label>
+                <select class="form-select field-input" [(ngModel)]="selectedTripId" (ngModelChange)="onTripChange($event)" [ngModelOptions]="{standalone: true}">
+                  @for (t of trips; track t) {
+                    <option [value]="t.id">{{ t.name }} ({{ t.startDate | date:'dd.MM.yyyy' }})</option>
+                  }
+                </select>
               </div>
-            </div>
-
-            <!-- Additional Travelers -->
-            <div class="form-section" formArrayName="additionalTravelers">
-              <div class="section-header-row">
-                <h5 class="section-label mb-0">Papildu ceļotāji</h5>
-                <button type="button" class="btn-add-traveler" (click)="addTraveler()">+ Pievienot ceļotāju</button>
-              </div>
-              <p *ngIf="travelers.length === 0" class="no-travelers-text">Nav pievienotu papildu ceļotāju.</p>
-              <div *ngFor="let traveler of travelers.controls; let i = index" [formGroupName]="i" class="traveler-block">
-                <div class="traveler-header">
-                  <span class="traveler-title">Ceļotājs {{ i + 2 }}</span>
-                  <button type="button" class="btn-remove-traveler" (click)="removeTraveler(i)">&#10005;</button>
-                </div>
+            }
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <!-- Personal Info -->
+              <div class="form-section">
+                <h5 class="section-label">Personas dati</h5>
                 <div class="row g-3">
                   <div class="col-sm-6">
                     <label class="field-label">Vārds <span class="req">*</span></label>
                     <input formControlName="firstName" type="text" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('firstName')?.errors" placeholder="Jānis" />
-                    <div *ngIf="submitted && traveler.get('firstName')?.errors" class="invalid-feedback">Lūdzu ievadiet vārdu.</div>
-                  </div>
-                  <div class="col-sm-6">
-                    <label class="field-label">Uzvārds <span class="req">*</span></label>
-                    <input formControlName="lastName" type="text" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('lastName')?.errors" placeholder="Bērziņš" />
-                    <div *ngIf="submitted && traveler.get('lastName')?.errors" class="invalid-feedback">Lūdzu ievadiet uzvārdu.</div>
-                  </div>
-                  <div class="col-sm-6">
-                    <label class="field-label">Telefons <span class="req">*</span></label>
-                    <input formControlName="phone" type="tel" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('phone')?.errors" placeholder="+371 20000000" />
-                    <div *ngIf="submitted && traveler.get('phone')?.errors" class="invalid-feedback">Lūdzu ievadiet derīgu tālruņa numuru.</div>
-                  </div>
-                  <div class="col-sm-6">
-                    <label class="field-label">E-pasts <span class="req">*</span></label>
-                    <input formControlName="email" type="email" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('email')?.errors" placeholder="janis@example.lv" />
-                    <div *ngIf="submitted && traveler.get('email')?.errors" class="invalid-feedback">Lūdzu ievadiet derīgu e-pasta adresi.</div>
-                  </div>
-                  <div class="col-12">
-                    <label class="field-label">Personas kods <span class="req">*</span></label>
-                    <input formControlName="personalIdNumber" type="text" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('personalIdNumber')?.errors" placeholder="XXXXXX-XXXXX" />
-                    <div *ngIf="submitted && traveler.get('personalIdNumber')?.errors" class="invalid-feedback">Lūdzu ievadiet personas kodu.</div>
-                  </div>
-                  <div class="col-sm-6">
-                    <label class="field-label">ID vai pases numurs <span class="req">*</span></label>
-                    <input formControlName="passportNumber" type="text" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('passportNumber')?.errors" placeholder="AB1234567" />
-                    <div *ngIf="submitted && traveler.get('passportNumber')?.errors" class="invalid-feedback">Lūdzu ievadiet pases numuru.</div>
-                  </div>
-                  <div class="col-sm-6">
-                    <label class="field-label">Derīguma termiņš <span class="req">*</span></label>
-                    <input formControlName="passportExpiryDate" type="date" class="form-control field-input"
-                      [class.is-invalid]="submitted && traveler.get('passportExpiryDate')?.errors" />
-                    <div *ngIf="submitted && traveler.get('passportExpiryDate')?.errors" class="invalid-feedback">Lūdzu ievadiet derīguma termiņu.</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Consents -->
-            <div class="form-section">
-              <h5 class="section-label">Piekrišanas</h5>
-              <div class="consent-block" [class.consent-error]="submitted && f['privacyConsent'].errors">
-                <label class="consent-label">
-                  <input formControlName="privacyConsent" type="checkbox" class="consent-checkbox" />
-                  <span>
-                    Piekrītu manu datu apstrādei un
-                    <a routerLink="/policies/privacy-policy" target="_blank" class="policy-link">privātuma politikai</a>
-                    <span class="req"> *</span>
-                  </span>
-                </label>
-                <div *ngIf="submitted && f['privacyConsent'].errors" class="consent-error-msg">
-                  Jums jāpiekrīt privātuma politikai.
-                </div>
-              </div>
-
-              <div class="consent-block" [class.consent-error]="submitted && f['travelAgreement'].errors">
-                <label class="consent-label">
-                  <input formControlName="travelAgreement" type="checkbox" class="consent-checkbox" />
-                  <span>
-                    Piekrītu <button type="button" class="policy-link-btn" (click)="downloadAgreement()">ceļošanas līgumam</button>. Ceļotājs apliecina, ka ir iepazinies ar līguma noteikumiem
-                    un tiem piekrīt pilnā apmērā, veicot avansa maksājumu. Avansa maksājuma veikšana tiek
-                    uzskatīta par Ceļotāja nepārprotamu piekrišanu šī līguma noteikumiem un ir juridiski
-                    saistoša. Līgums uzskatāms par noslēgtu brīdī, kad Tūrisma operators ir saņēmis avansa
-                    maksājumu.
-                    <span class="req"> *</span>
-                  </span>
-                </label>
-                <div *ngIf="submitted && f['travelAgreement'].errors" class="consent-error-msg">
-                  Jums jāpiekrīt ceļošanas līgumam.
-                </div>
-              </div>
-            </div>
-
-            <!-- Error -->
-            <div *ngIf="error" class="alert alert-danger py-2 small">{{ error }}</div>
-
-            <!-- Submit -->
-            <div class="d-flex align-items-center gap-3 mt-2">
-              <button type="submit" class="btn btn-submit" [disabled]="loading || form.invalid">
-                <span *ngIf="loading" class="spinner-border spinner-border-sm me-2"></span>
-                Iesniegt pieteikumu
-              </button>
-              <a routerLink="/trips" class="btn btn-link-cancel">Atcelt</a>
-            </div>
-
-          </form>
-        </div>
-
-      </div>
-    </div>
-  `,
-  styles: [`
+                      [class.is-invalid]="submitted && f['firstName'].errors" placeholder="Jānis" />
+                      @if (submitted && f['firstName'].errors) {
+                        <div class="invalid-feedback">
+                          Lūdzu ievadiet vārdu.
+                        </div>
+                      }
+                    </div>
+                    <div class="col-sm-6">
+                      <label class="field-label">Uzvārds <span class="req">*</span></label>
+                      <input formControlName="lastName" type="text" class="form-control field-input"
+                        [class.is-invalid]="submitted && f['lastName'].errors" placeholder="Bērziņš" />
+                        @if (submitted && f['lastName'].errors) {
+                          <div class="invalid-feedback">
+                            Lūdzu ievadiet uzvārdu.
+                          </div>
+                        }
+                      </div>
+                      <div class="col-sm-6">
+                        <label class="field-label">Telefons <span class="req">*</span></label>
+                        <input formControlName="phone" type="tel" class="form-control field-input"
+                          [class.is-invalid]="submitted && f['phone'].errors" placeholder="+371 20000000" />
+                          @if (submitted && f['phone'].errors) {
+                            <div class="invalid-feedback">
+                              Lūdzu ievadiet derīgu tālruņa numuru.
+                            </div>
+                          }
+                        </div>
+                        <div class="col-sm-6">
+                          <label class="field-label">E-pasts <span class="req">*</span></label>
+                          <input formControlName="email" type="email" class="form-control field-input"
+                            [class.is-invalid]="submitted && f['email'].errors" placeholder="janis@example.lv" />
+                            @if (submitted && f['email'].errors) {
+                              <div class="invalid-feedback">
+                                Lūdzu ievadiet derīgu e-pasta adresi.
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                      <!-- Identification -->
+                      <div class="form-section">
+                        <h5 class="section-label">Identifikācija</h5>
+                        <div class="row g-3">
+                          <div class="col-12">
+                            <label class="field-label">Personas kods <span class="req">*</span></label>
+                            <input formControlName="personalIdNumber" type="text" class="form-control field-input"
+                              [class.is-invalid]="submitted && f['personalIdNumber'].errors" placeholder="XXXXXX-XXXXX" />
+                              @if (submitted && f['personalIdNumber'].errors) {
+                                <div class="invalid-feedback">
+                                  Lūdzu ievadiet personas kodu.
+                                </div>
+                              }
+                            </div>
+                            <div class="col-sm-6">
+                              <label class="field-label">ID vai pases numurs <span class="optional">(nav obligāts)</span></label>
+                              <input formControlName="passportNumber" type="text" class="form-control field-input"
+                                placeholder="AB1234567" />
+                              </div>
+                              <div class="col-sm-6">
+                                <label class="field-label">Derīguma termiņš <span class="optional">(nav obligāts)</span></label>
+                                <input formControlName="passportExpiryDate" type="date" class="form-control field-input" />
+                              </div>
+                            </div>
+                          </div>
+                          <!-- Additional Travelers -->
+                          <div class="form-section" formArrayName="additionalTravelers">
+                            <div class="section-header-row">
+                              <h5 class="section-label mb-0">Papildu ceļotāji</h5>
+                              <button type="button" class="btn-add-traveler" (click)="addTraveler()">+ Pievienot ceļotāju</button>
+                            </div>
+                            @if (travelers.length === 0) {
+                              <p class="no-travelers-text">Nav pievienotu papildu ceļotāju.</p>
+                            }
+                            @for (traveler of travelers.controls; track traveler; let i = $index) {
+                              <div [formGroupName]="i" class="traveler-block">
+                                <div class="traveler-header">
+                                  <span class="traveler-title">Ceļotājs {{ i + 2 }}</span>
+                                  <button type="button" class="btn-remove-traveler" (click)="removeTraveler(i)">&#10005;</button>
+                                </div>
+                                <div class="row g-3">
+                                  <div class="col-sm-6">
+                                    <label class="field-label">Vārds <span class="req">*</span></label>
+                                    <input formControlName="firstName" type="text" class="form-control field-input"
+                                      [class.is-invalid]="submitted && traveler.get('firstName')?.errors" placeholder="Jānis" />
+                                      @if (submitted && traveler.get('firstName')?.errors) {
+                                        <div class="invalid-feedback">Lūdzu ievadiet vārdu.</div>
+                                      }
+                                    </div>
+                                    <div class="col-sm-6">
+                                      <label class="field-label">Uzvārds <span class="req">*</span></label>
+                                      <input formControlName="lastName" type="text" class="form-control field-input"
+                                        [class.is-invalid]="submitted && traveler.get('lastName')?.errors" placeholder="Bērziņš" />
+                                        @if (submitted && traveler.get('lastName')?.errors) {
+                                          <div class="invalid-feedback">Lūdzu ievadiet uzvārdu.</div>
+                                        }
+                                      </div>
+                                      <div class="col-sm-6">
+                                        <label class="field-label">Telefons <span class="req">*</span></label>
+                                        <input formControlName="phone" type="tel" class="form-control field-input"
+                                          [class.is-invalid]="submitted && traveler.get('phone')?.errors" placeholder="+371 20000000" />
+                                          @if (submitted && traveler.get('phone')?.errors) {
+                                            <div class="invalid-feedback">Lūdzu ievadiet derīgu tālruņa numuru.</div>
+                                          }
+                                        </div>
+                                        <div class="col-sm-6">
+                                          <label class="field-label">E-pasts <span class="req">*</span></label>
+                                          <input formControlName="email" type="email" class="form-control field-input"
+                                            [class.is-invalid]="submitted && traveler.get('email')?.errors" placeholder="janis@example.lv" />
+                                            @if (submitted && traveler.get('email')?.errors) {
+                                              <div class="invalid-feedback">Lūdzu ievadiet derīgu e-pasta adresi.</div>
+                                            }
+                                          </div>
+                                          <div class="col-12">
+                                            <label class="field-label">Personas kods <span class="req">*</span></label>
+                                            <input formControlName="personalIdNumber" type="text" class="form-control field-input"
+                                              [class.is-invalid]="submitted && traveler.get('personalIdNumber')?.errors" placeholder="XXXXXX-XXXXX" />
+                                              @if (submitted && traveler.get('personalIdNumber')?.errors) {
+                                                <div class="invalid-feedback">Lūdzu ievadiet personas kodu.</div>
+                                              }
+                                            </div>
+                                            <div class="col-sm-6">
+                                              <label class="field-label">ID vai pases numurs <span class="req">*</span></label>
+                                              <input formControlName="passportNumber" type="text" class="form-control field-input"
+                                                [class.is-invalid]="submitted && traveler.get('passportNumber')?.errors" placeholder="AB1234567" />
+                                                @if (submitted && traveler.get('passportNumber')?.errors) {
+                                                  <div class="invalid-feedback">Lūdzu ievadiet pases numuru.</div>
+                                                }
+                                              </div>
+                                              <div class="col-sm-6">
+                                                <label class="field-label">Derīguma termiņš <span class="req">*</span></label>
+                                                <input formControlName="passportExpiryDate" type="date" class="form-control field-input"
+                                                  [class.is-invalid]="submitted && traveler.get('passportExpiryDate')?.errors" />
+                                                  @if (submitted && traveler.get('passportExpiryDate')?.errors) {
+                                                    <div class="invalid-feedback">Lūdzu ievadiet derīguma termiņu.</div>
+                                                  }
+                                                </div>
+                                              </div>
+                                            </div>
+                                          }
+                                        </div>
+                                        <!-- Consents -->
+                                        <div class="form-section">
+                                          <h5 class="section-label">Piekrišanas</h5>
+                                          <div class="consent-block" [class.consent-error]="submitted && f['privacyConsent'].errors">
+                                            <label class="consent-label">
+                                              <input formControlName="privacyConsent" type="checkbox" class="consent-checkbox" />
+                                              <span>
+                                                Piekrītu manu datu apstrādei un
+                                                <a routerLink="/policies/privacy-policy" target="_blank" class="policy-link">privātuma politikai</a>
+                                                <span class="req"> *</span>
+                                              </span>
+                                            </label>
+                                            @if (submitted && f['privacyConsent'].errors) {
+                                              <div class="consent-error-msg">
+                                                Jums jāpiekrīt privātuma politikai.
+                                              </div>
+                                            }
+                                          </div>
+                                          <div class="consent-block" [class.consent-error]="submitted && f['travelAgreement'].errors">
+                                            <label class="consent-label">
+                                              <input formControlName="travelAgreement" type="checkbox" class="consent-checkbox" />
+                                              <span>
+                                                Piekrītu <button type="button" class="policy-link-btn" (click)="downloadAgreement()">ceļošanas līgumam</button>. Ceļotājs apliecina, ka ir iepazinies ar līguma noteikumiem
+                                                un tiem piekrīt pilnā apmērā, veicot avansa maksājumu. Avansa maksājuma veikšana tiek
+                                                uzskatīta par Ceļotāja nepārprotamu piekrišanu šī līguma noteikumiem un ir juridiski
+                                                saistoša. Līgums uzskatāms par noslēgtu brīdī, kad Tūrisma operators ir saņēmis avansa
+                                                maksājumu.
+                                                <span class="req"> *</span>
+                                              </span>
+                                            </label>
+                                            @if (submitted && f['travelAgreement'].errors) {
+                                              <div class="consent-error-msg">
+                                                Jums jāpiekrīt ceļošanas līgumam.
+                                              </div>
+                                            }
+                                          </div>
+                                        </div>
+                                        <!-- Error -->
+                                        @if (error) {
+                                          <div class="alert alert-danger py-2 small">{{ error }}</div>
+                                        }
+                                        <!-- Submit -->
+                                        <div class="d-flex align-items-center gap-3 mt-2">
+                                          <button type="submit" class="btn btn-submit" [disabled]="loading || form.invalid">
+                                            @if (loading) {
+                                              <span class="spinner-border spinner-border-sm me-2"></span>
+                                            }
+                                            Iesniegt pieteikumu
+                                          </button>
+                                          <a routerLink="/trips" class="btn btn-link-cancel">Atcelt</a>
+                                        </div>
+                                      </form>
+                                    </div>
+                                  }
+    
+                                </div>
+                              </div>
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .reg-page {
       min-height: 100vh;
       background: #f4f6fb;

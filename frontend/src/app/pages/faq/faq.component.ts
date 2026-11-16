@@ -1,36 +1,42 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FaqService } from '../../shared/services/faq.service';
 import { FaqItem } from '../../shared/models/faq.model';
 
 @Component({
-  selector: 'app-faq',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
+    selector: 'app-faq',
+    imports: [],
+    template: `
     <div class="faq-page">
-
+    
       <div class="container py-5">
         <h2 class="page-title mb-4">BIEŽĀK UZDOTIE JAUTĀJUMI</h2>
         <div class="faq-list mx-auto">
-          <div *ngIf="faqItems.length === 0" class="text-muted text-center py-5">
-            Šobrīd nav pievienotu jautājumu.
-          </div>
-          <div *ngFor="let item of faqItems; let i = index" class="faq-item" [class.open]="openIndex === i">
-            <button class="faq-question" (click)="toggle(i)">
-              <span>{{ item.question }}</span>
-              <span class="faq-icon">{{ openIndex === i ? '−' : '+' }}</span>
-            </button>
-            <div class="faq-answer" *ngIf="openIndex === i">
-              {{ item.answer }}
+          @if (faqItems.length === 0) {
+            <div class="text-muted text-center py-5">
+              Šobrīd nav pievienotu jautājumu.
             </div>
-          </div>
+          }
+          @for (item of faqItems; track item; let i = $index) {
+            <div class="faq-item" [class.open]="openIndex === i">
+              <button class="faq-question" (click)="toggle(i)">
+                <span>{{ item.question }}</span>
+                <span class="faq-icon">{{ openIndex === i ? '−' : '+' }}</span>
+              </button>
+              @if (openIndex === i) {
+                <div class="faq-answer">
+                  {{ item.answer }}
+                </div>
+              }
+            </div>
+          }
         </div>
       </div>
-
+    
     </div>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .faq-page { min-height: 60vh; }
 
     .page-title {

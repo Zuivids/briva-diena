@@ -1,18 +1,17 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 
 @Component({
-  selector: 'app-contacts',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'app-contacts',
+    imports: [FormsModule],
+    template: `
     <div class="contacts-page">
-
+    
       <div class="container py-5">
         <h2 class="page-title mb-4">KONTAKTI</h2>
-
+    
         <div class="contacts-info text-center mb-5">
           <p>Info tālrunis: <a href="tel:+37126382259"><strong>+371 29784777</strong></a></p>
           <p>E-pasts: <a href="mailto:info&#64;brivadiena.lv"><strong>info&#64;brivadiena.lv</strong></a></p>
@@ -25,17 +24,17 @@ import { HttpClient } from '@angular/common/http';
           </p>
           <p class="mt-3">Vai arī sazinies izmantojot formu zemāk:</p>
         </div>
-
+    
         <div class="form-wrapper mx-auto">
-            <form (ngSubmit)="onSubmit()" #contactForm="ngForm">
-              <div class="row g-3 mb-3">
-                <div class="col-md-6">
-                  <input
-                    type="text"
-                    class="form-control contact-input"
-                    placeholder="Vārds"
-                    [(ngModel)]="formData.name"
-                    name="name"
+          <form (ngSubmit)="onSubmit()" #contactForm="ngForm">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <input
+                  type="text"
+                  class="form-control contact-input"
+                  placeholder="Vārds"
+                  [(ngModel)]="formData.name"
+                  name="name"
                   />
                 </div>
                 <div class="col-md-6">
@@ -46,48 +45,55 @@ import { HttpClient } from '@angular/common/http';
                     [(ngModel)]="formData.email"
                     name="email"
                     required
-                  />
+                    />
+                  </div>
                 </div>
+                <div class="mb-3">
+                  <input
+                    type="tel"
+                    class="form-control contact-input"
+                    placeholder="Tālrunis"
+                    [(ngModel)]="formData.phone"
+                    name="phone"
+                    />
+                  </div>
+                  <div class="mb-3">
+                    <textarea
+                      class="form-control contact-input"
+                      rows="8"
+                      placeholder="Tava ziņa"
+                      [(ngModel)]="formData.message"
+                      name="message"
+                    ></textarea>
+                  </div>
+                  <div class="text-center">
+                    <button type="submit" class="btn btn-submit" [disabled]="loading">
+                      @if (loading) {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                      }
+                      {{ loading ? 'Sūta...' : 'Nosūtīt ziņu' }}
+                    </button>
+                  </div>
+    
+                  @if (submitted) {
+                    <div class="alert alert-success mt-4 text-center">
+                      Paldies! Tavs ziņojums ir nosūtīts. Sazināsimies ar tevi drīzumā.
+                    </div>
+                  }
+                  @if (errorMsg) {
+                    <div class="alert alert-danger mt-4 text-center">
+                      {{ errorMsg }}
+                    </div>
+                  }
+                </form>
               </div>
-              <div class="mb-3">
-                <input
-                  type="tel"
-                  class="form-control contact-input"
-                  placeholder="Tālrunis"
-                  [(ngModel)]="formData.phone"
-                  name="phone"
-                />
-              </div>
-              <div class="mb-3">
-                <textarea
-                  class="form-control contact-input"
-                  rows="8"
-                  placeholder="Tava ziņa"
-                  [(ngModel)]="formData.message"
-                  name="message"
-                ></textarea>
-              </div>
-              <div class="text-center">
-                <button type="submit" class="btn btn-submit" [disabled]="loading">
-                  <span *ngIf="loading" class="spinner-border spinner-border-sm me-2"></span>
-                  {{ loading ? 'Sūta...' : 'Nosūtīt ziņu' }}
-                </button>
-              </div>
-
-              <div *ngIf="submitted" class="alert alert-success mt-4 text-center">
-                Paldies! Tavs ziņojums ir nosūtīts. Sazināsimies ar tevi drīzumā.
-              </div>
-              <div *ngIf="errorMsg" class="alert alert-danger mt-4 text-center">
-                {{ errorMsg }}
-              </div>
-            </form>
-        </div>
-
-      </div>
-
-    </div>
-  `,
-  styles: [`
+    
+            </div>
+    
+          </div>
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .contacts-page {
       min-height: 100vh;
       background: #fff;

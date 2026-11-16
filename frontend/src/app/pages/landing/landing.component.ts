@@ -1,5 +1,5 @@
-import { Component, OnInit, AfterViewInit, OnDestroy, Inject, PLATFORM_ID } from '@angular/core';
-import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Component, OnInit, AfterViewInit, OnDestroy, Inject, PLATFORM_ID, DOCUMENT, ChangeDetectionStrategy, signal } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AdminStateService } from '../../shared/services/admin-state.service';
 import { TripService } from '../../shared/services/trip.service';
@@ -11,6 +11,8 @@ import { Trip } from '../../shared/models/trip.model';
 import { Observable, of, forkJoin } from 'rxjs';
 import { catchError, switchMap, map } from 'rxjs/operators';
 import { NewsletterSignupModalComponent } from '../../shared/components/newsletter-signup-modal/newsletter-signup-modal.component';
+import { GoogleReviewsComponent } from '../../shared/components/google-reviews/google-reviews.component';
+import { GoogleReviewsService } from '../../shared/services/google-reviews.service';
 import { FutureTripsCardService } from '../../shared/services/future-trips-card.service';
 import { bgImageUrl } from '../../shared/utils/image-url.util';
 import { splitLines, trackByIndex } from '../../shared/utils/text-lines.util';
@@ -18,15 +20,16 @@ import { tripDetailPath } from '../../shared/utils/trip-slug.util';
 import { SeoService } from '../../shared/services/seo.service';
 
 @Component({
-  selector: 'app-landing',
-  standalone: true,
-  imports: [CommonModule, RouterLink, NewsletterSignupModalComponent],
-  template: `
+    selector: 'app-landing',
+    imports: [CommonModule, RouterLink, NewsletterSignupModalComponent, GoogleReviewsComponent],
+    template: `
     <div class="landing-page">
-
+    
       <!-- Hero Section -->
       <section class="hero-section">
-        <img *ngIf="heroImageLoaded" [src]="(adminState.heroImageSrc$ | async) || 'landing_page_image.png'" alt="Hero image" class="hero-image" />
+        @if (heroImageLoaded) {
+          <img [src]="(adminState.heroImageSrc$ | async) || 'landing_page_image.png'" alt="Hero image" class="hero-image" />
+        }
         <div class="hero-overlay" [style.background]="heroOverlayBg"></div>
         <div class="hero-text" [ngStyle]="heroTextPositionStyle">
           <h1
@@ -37,145 +40,173 @@ import { SeoService } from '../../shared/services/seo.service';
           </h1>
         </div>
       </section>
-
+    
       <!-- TOP Trips Section -->
       <section class="featured-trips py-5">
         <div class="container">
           <h2 class="section-title mb-4">GAIDĀMIE CEĻOJUMI</h2>
-
-          <div *ngIf="topTrips.length > 0 || futureCardEnabled" class="row g-4 mb-4" [class.justify-content-center]="gaidamieCardCount < 3">
-            <div *ngFor="let trip of topTrips" class="col-md-4">
-              <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="trip-card-link">
-              <div class="trip-card">
-                <div class="trip-card-img" [style.backgroundImage]="bgImageUrl(coverMapTop[trip.id])" [class.no-cover]="!coverMapTop[trip.id]">
-                  <div *ngIf="trip.availableSpots === 0" class="soldout-overlay">Izpārdots</div>
+    
+          @if (topTrips.length > 0 || futureCardEnabled) {
+            <div class="row g-4 mb-4" [class.justify-content-center]="gaidamieCardCount < 3">
+              @for (trip of topTrips; track trip) {
+                <div class="col-md-4">
+                  <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="trip-card-link">
+                    <div class="trip-card">
+                      <div class="trip-card-img" [style.backgroundImage]="bgImageUrl(coverMapTop[trip.id])" [class.no-cover]="!coverMapTop[trip.id]">
+                        @if (trip.availableSpots === 0) {
+                          <div class="soldout-overlay">Izpārdots</div>
+                        }
+                      </div>
+                      <div class="trip-card-body">
+                        <h2 class="trip-title">{{ trip.name }}</h2>
+                        <p class="trip-dates mb-2">
+                          {{ trip.startDate | date:'dd.MM.yyyy' }} &ndash; {{ trip.endDate | date:'dd.MM.yyyy' }}
+                        </p>
+                        <p class="trip-spots mb-2">Brīvās vietas: <strong>{{ trip.availableSpots }}</strong></p>
+                        <div class="trip-footer">
+                          <span class="trip-price">&#8364;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
+                          <div class="trip-actions">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="$event.preventDefault(); $event.stopPropagation(); goToTrip(trip)">Apskatīt</button>
+                            <button type="button" class="btn btn-sm btn-register-sm" (click)="$event.preventDefault(); $event.stopPropagation(); goToRegistration(trip)">Pieteikties</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </a>
                 </div>
-                <div class="trip-card-body">
-                  <h2 class="trip-title">{{ trip.name }}</h2>
-                  <p class="trip-dates mb-2">
-                    {{ trip.startDate | date:'dd.MM.yyyy' }} &ndash; {{ trip.endDate | date:'dd.MM.yyyy' }}
-                  </p>
-                  <p class="trip-spots mb-2">Brīvās vietas: <strong>{{ trip.availableSpots }}</strong></p>
-                  <div class="trip-footer">
-                    <span class="trip-price">&#8364;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
-                    <div class="trip-actions">
-                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="$event.preventDefault(); $event.stopPropagation(); goToTrip(trip)">Apskatīt</button>
-                      <button type="button" class="btn btn-sm btn-register-sm" (click)="$event.preventDefault(); $event.stopPropagation(); goToRegistration(trip)">Pieteikties</button>
+              }
+              <!-- Future trips teaser card -->
+              @if (futureCardEnabled) {
+                <div class="col-md-4">
+                  <div class="trip-card">
+                    <div class="trip-card-img" [style.backgroundImage]="bgImageUrl(futureCardImagePath)" [class.no-cover]="!futureCardImagePath"></div>
+                    <div class="trip-card-body">
+                      <h2 class="trip-title">{{ futureCardTitle }}</h2>
+                      <div class="trip-footer future-footer">
+                        <div class="trip-actions">
+                          <a routerLink="/jaunumi-par-celojumiem" class="btn btn-sm btn-outline-secondary">Apskatīt</a>
+                          <button type="button" class="btn btn-sm btn-register-sm" (click)="futureModalOpen = true">Pieteikties</button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-              </a>
+              }
             </div>
-
-            <!-- Future trips teaser card -->
-            <div *ngIf="futureCardEnabled" class="col-md-4">
-              <div class="trip-card">
-                <div class="trip-card-img" [style.backgroundImage]="bgImageUrl(futureCardImagePath)" [class.no-cover]="!futureCardImagePath"></div>
-                <div class="trip-card-body">
-                  <h2 class="trip-title">{{ futureCardTitle }}</h2>
-                  <div class="trip-footer future-footer">
-                    <div class="trip-actions">
-                      <a routerLink="/jaunumi-par-celojumiem" class="btn btn-sm btn-outline-secondary">Apskatīt</a>
-                      <button type="button" class="btn btn-sm btn-register-sm" (click)="futureModalOpen = true">Pieteikties</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <p *ngIf="topTrips.length === 0 && !futureCardEnabled && !topLoading" class="text-muted">Šobrīd nav izvēlētu "Gaidāmie ceļojumi".</p>
-
+          }
+          @if (topTrips.length === 0 && !futureCardEnabled && !topLoading) {
+            <p class="text-muted">Šobrīd nav izvēlētu "Gaidāmie ceļojumi".</p>
+          }
+    
           <div class="text-center mt-2">
             <a routerLink="/trips" class="btn btn-primary btn-lg">Apskatīt visus</a>
           </div>
         </div>
       </section>
-
+    
       <!-- About Section -->
       <section class="about-section py-5 bg-light">
         <div class="container">
           <h2 class="section-title">KAS IR BRĪVA DIENA?</h2>
           <div class="about-text">
-            <p *ngFor="let line of splitLines(adminState.aboutText$ | async); trackBy: trackByIndex">{{ line || ' ' }}</p>
+            @for (line of splitLines(adminState.aboutText$ | async); track $index) {
+              <p>{{ line || ' ' }}</p>
+            }
           </div>
         </div>
       </section>
-
+    
       <!-- Last Chance Section -->
-      <section *ngIf="lastChanceTrips.length > 0" class="last-chance-section py-5">
-        <div class="container">
-          <h2 class="section-title mb-4">PĒDĒJĀ IESPĒJA</h2>
-
-          <div class="row g-4 mb-4">
-            <div *ngFor="let trip of lastChanceTrips" class="col-md-4">
-              <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="trip-card-link">
-              <div class="trip-card">
-                <div class="trip-card-img" [style.backgroundImage]="bgImageUrl(coverMapLastChance[trip.id])" [class.no-cover]="!coverMapLastChance[trip.id]">
-                  <div *ngIf="trip.availableSpots === 0" class="soldout-overlay">Izpārdots</div>
-                </div>
-                <div class="trip-card-body">
-                  <h2 class="trip-title">{{ trip.name }}</h2>
-                  <p class="trip-dates small mb-2">
-                    {{ trip.startDate | date:'dd.MM.yyyy' }} &ndash; {{ trip.endDate | date:'dd.MM.yyyy' }}
-                  </p>
-                  <p class="trip-spots small mb-2">Brīvās vietas: <strong>{{ trip.availableSpots }}</strong></p>
-                  <p *ngIf="trip.description" class="trip-desc small text-muted">{{ trip.description }}</p>
-                  <div class="trip-footer">
-                    <span class="trip-price">&#8364;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
-                    <div class="trip-actions">
-                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="$event.preventDefault(); $event.stopPropagation(); goToTrip(trip)">Apskatīt</button>
-                      <button type="button" class="btn btn-sm btn-register-sm" (click)="$event.preventDefault(); $event.stopPropagation(); goToRegistration(trip)">Pieteikties</button>
+      @if (lastChanceTrips.length > 0) {
+        <section class="last-chance-section py-5">
+          <div class="container">
+            <h2 class="section-title mb-4">PĒDĒJĀ IESPĒJA</h2>
+            <div class="row g-4 mb-4">
+              @for (trip of lastChanceTrips; track trip) {
+                <div class="col-md-4">
+                  <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="trip-card-link">
+                    <div class="trip-card">
+                      <div class="trip-card-img" [style.backgroundImage]="bgImageUrl(coverMapLastChance[trip.id])" [class.no-cover]="!coverMapLastChance[trip.id]">
+                        @if (trip.availableSpots === 0) {
+                          <div class="soldout-overlay">Izpārdots</div>
+                        }
+                      </div>
+                      <div class="trip-card-body">
+                        <h2 class="trip-title">{{ trip.name }}</h2>
+                        <p class="trip-dates small mb-2">
+                          {{ trip.startDate | date:'dd.MM.yyyy' }} &ndash; {{ trip.endDate | date:'dd.MM.yyyy' }}
+                        </p>
+                        <p class="trip-spots small mb-2">Brīvās vietas: <strong>{{ trip.availableSpots }}</strong></p>
+                        @if (trip.description) {
+                          <p class="trip-desc small text-muted">{{ trip.description }}</p>
+                        }
+                        <div class="trip-footer">
+                          <span class="trip-price">&#8364;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
+                          <div class="trip-actions">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="$event.preventDefault(); $event.stopPropagation(); goToTrip(trip)">Apskatīt</button>
+                            <button type="button" class="btn btn-sm btn-register-sm" (click)="$event.preventDefault(); $event.stopPropagation(); goToRegistration(trip)">Pieteikties</button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  </a>
                 </div>
-              </div>
+              }
+            </div>
+          </div>
+        </section>
+      }
+    
+      <!-- Instagram Section -->
+      @if (instagramUrls.length > 0) {
+        <section class="instagram-section py-5 bg-light">
+          <div class="container">
+            <h2 class="section-title mb-4">IESKATIES</h2>
+            <div class="instagram-scroll">
+              @for (url of instagramUrls; track url) {
+                <div class="instagram-item">
+                  <blockquote
+                    class="instagram-media"
+                    [attr.data-instgrm-permalink]="url"
+                    data-instgrm-version="14"
+                    style="background:#FFF;border:0;border-radius:3px;box-shadow:0 0 1px 0 rgba(0,0,0,.5),0 1px 10px 0 rgba(0,0,0,.15);margin:0;max-width:320px;min-width:280px;padding:0;width:100%;">
+                  </blockquote>
+                </div>
+              }
+            </div>
+            <div class="text-center mt-4">
+              <a href="https://www.instagram.com/briva.diena/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" class="me-2" style="vertical-align:-2px">
+                  <path d="M8 0C5.829 0 5.556.01 4.703.048 3.85.088 3.269.222 2.76.42a3.9 3.9 0 0 0-1.417.923A3.9 3.9 0 0 0 .42 2.76C.222 3.268.087 3.85.048 4.7.01 5.555 0 5.827 0 8.001c0 2.172.01 2.444.048 3.297.04.852.174 1.433.372 1.942.205.526.478.972.923 1.417.444.445.89.719 1.416.923.51.198 1.09.333 1.942.372C5.555 15.99 5.827 16 8 16s2.444-.01 3.298-.048c.851-.04 1.434-.174 1.943-.372a3.9 3.9 0 0 0 1.416-.923c.445-.445.718-.891.923-1.417.197-.509.332-1.09.372-1.942C15.99 10.445 16 10.173 16 8s-.01-2.445-.048-3.299c-.04-.851-.175-1.433-.372-1.941a3.9 3.9 0 0 0-.923-1.417A3.9 3.9 0 0 0 13.24.42c-.51-.198-1.092-.333-1.943-.372C10.443.01 10.172 0 7.998 0zm.003 1.44c2.136 0 2.389.009 3.233.048.778.036 1.203.166 1.485.276.373.145.64.319.92.599s.453.546.598.92c.11.281.24.706.275 1.485.039.843.047 1.096.047 3.231s-.008 2.389-.047 3.232c-.035.778-.166 1.203-.275 1.485a2.47 2.47 0 0 1-.599.919c-.28.28-.546.453-.92.598-.28.11-.706.241-1.485.276-.843.038-1.096.047-3.232.047s-2.39-.009-3.233-.047c-.778-.036-1.203-.166-1.484-.276a2.47 2.47 0 0 1-.92-.598 2.47 2.47 0 0 1-.6-.92c-.109-.281-.24-.706-.275-1.485C1.449 10.39 1.44 10.136 1.44 8s.009-2.389.047-3.232c.036-.778.166-1.203.276-1.485.145-.373.319-.64.599-.92s.546-.453.92-.598c.282-.11.706-.24 1.485-.276.842-.038 1.096-.047 3.232-.047z"/>
+                  <path d="M8 3.892a4.108 4.108 0 1 0 0 8.216 4.108 4.108 0 0 0 0-8.216zm0 6.775a2.667 2.667 0 1 1 0-5.334 2.667 2.667 0 0 1 0 5.334zm5.23-6.937a.96.96 0 1 1-1.92 0 .96.96 0 0 1 1.92 0z"/>
+                </svg>
+                Pieseko!
               </a>
             </div>
           </div>
-        </div>
-      </section>
-      
-      <!-- Instagram Section -->
-      <section *ngIf="instagramUrls.length > 0" class="instagram-section py-5 bg-light">
-        <div class="container">
-          <h2 class="section-title mb-4">IESKATIES</h2>
-          <div class="instagram-scroll">
-            <div *ngFor="let url of instagramUrls" class="instagram-item">
-              <blockquote
-                class="instagram-media"
-                [attr.data-instgrm-permalink]="url"
-                data-instgrm-version="14"
-                style="background:#FFF;border:0;border-radius:3px;box-shadow:0 0 1px 0 rgba(0,0,0,.5),0 1px 10px 0 rgba(0,0,0,.15);margin:0;max-width:320px;min-width:280px;padding:0;width:100%;">
-              </blockquote>
-            </div>
-          </div>
-          <div class="text-center mt-4">
-            <a href="https://www.instagram.com/briva.diena/" target="_blank" rel="noopener noreferrer" class="btn btn-outline-dark">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" class="me-2" style="vertical-align:-2px">
-                <path d="M8 0C5.829 0 5.556.01 4.703.048 3.85.088 3.269.222 2.76.42a3.9 3.9 0 0 0-1.417.923A3.9 3.9 0 0 0 .42 2.76C.222 3.268.087 3.85.048 4.7.01 5.555 0 5.827 0 8.001c0 2.172.01 2.444.048 3.297.04.852.174 1.433.372 1.942.205.526.478.972.923 1.417.444.445.89.719 1.416.923.51.198 1.09.333 1.942.372C5.555 15.99 5.827 16 8 16s2.444-.01 3.298-.048c.851-.04 1.434-.174 1.943-.372a3.9 3.9 0 0 0 1.416-.923c.445-.445.718-.891.923-1.417.197-.509.332-1.09.372-1.942C15.99 10.445 16 10.173 16 8s-.01-2.445-.048-3.299c-.04-.851-.175-1.433-.372-1.941a3.9 3.9 0 0 0-.923-1.417A3.9 3.9 0 0 0 13.24.42c-.51-.198-1.092-.333-1.943-.372C10.443.01 10.172 0 7.998 0zm.003 1.44c2.136 0 2.389.009 3.233.048.778.036 1.203.166 1.485.276.373.145.64.319.92.599s.453.546.598.92c.11.281.24.706.275 1.485.039.843.047 1.096.047 3.231s-.008 2.389-.047 3.232c-.035.778-.166 1.203-.275 1.485a2.47 2.47 0 0 1-.599.919c-.28.28-.546.453-.92.598-.28.11-.706.241-1.485.276-.843.038-1.096.047-3.232.047s-2.39-.009-3.233-.047c-.778-.036-1.203-.166-1.484-.276a2.47 2.47 0 0 1-.92-.598 2.47 2.47 0 0 1-.6-.92c-.109-.281-.24-.706-.275-1.485C1.449 10.39 1.44 10.136 1.44 8s.009-2.389.047-3.232c.036-.778.166-1.203.276-1.485.145-.373.319-.64.599-.92s.546-.453.92-.598c.282-.11.706-.24 1.485-.276.842-.038 1.096-.047 3.232-.047z"/>
-                <path d="M8 3.892a4.108 4.108 0 1 0 0 8.216 4.108 4.108 0 0 0 0-8.216zm0 6.775a2.667 2.667 0 1 1 0-5.334 2.667 2.667 0 0 1 0 5.334zm5.23-6.937a.96.96 0 1 1-1.92 0 .96.96 0 0 1 1.92 0z"/>
-              </svg>
-              Pieseko!
-            </a>
-          </div>
-        </div>
-      </section>
-
+        </section>
+      }
+    
       <!-- Reviews Section -->
       <section class="reviews-section py-5">
         <div class="container">
           <h2 class="section-title mb-5">ATSAUKSMES</h2>
-          <div class="elfsight-app-6601583c-d804-470b-9bd7-9fc8d21ba0c3" data-elfsight-app-lazy></div>
+          <!-- The Elfsight widget, unless our own Google reviews are switched on for the landing page in the admin panel -->
+          @if (useOwnReviews() === true) {
+            <app-google-reviews mode="preview" />
+          } @else if (useOwnReviews() === false) {
+            <div class="elfsight-app-6601583c-d804-470b-9bd7-9fc8d21ba0c3" data-elfsight-app-lazy></div>
+          }
         </div>
       </section>
-
+    
     </div>
-
+    
     <app-newsletter-signup-modal [open]="futureModalOpen" (closed)="futureModalOpen = false"></app-newsletter-signup-modal>
-
-  `,
-  styles: [`
+    
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .landing-page { min-height: 100vh; }
 
     .hero-section { position: relative; width: 100%; overflow: hidden; }
@@ -281,6 +312,8 @@ import { SeoService } from '../../shared/services/seo.service';
 })
 export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly bgImageUrl = bgImageUrl;
+  /** null until the admin's choice has loaded; false shows the Elfsight widget. */
+  readonly useOwnReviews = signal<boolean | null>(null);
   readonly splitLines = splitLines;
   readonly trackByIndex = trackByIndex;
   readonly tripDetailPath = tripDetailPath;
@@ -319,7 +352,8 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
     @Inject(DOCUMENT) private document: Document,
     @Inject(PLATFORM_ID) private platformId: Object,
     private seo: SeoService,
-    private router: Router
+    private router: Router,
+    private googleReviewsService: GoogleReviewsService
   ) {}
 
   goToTrip(trip: Trip): void {
@@ -331,6 +365,10 @@ export class LandingComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.googleReviewsService.display().subscribe({
+      next: (display) => this.useOwnReviews.set(display.landing),
+      error: () => this.useOwnReviews.set(false)
+    });
     this.seo.update({
       title: 'Brīva Diena – Ceļojumi, kas iedvesmo',
       description: 'Brīva Diena organizē nelielu grupu ceļojumus uz iedvesmojošiem galamērķiem visā pasaulē.',

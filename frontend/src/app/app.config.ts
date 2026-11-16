@@ -4,7 +4,7 @@ import { provideHttpClient, withFetch, withInterceptorsFromDi, HTTP_INTERCEPTORS
 
 import { routes } from './app.routes';
 import { AuthInterceptor } from './shared/services/auth.interceptor';
-import { provideClientHydration } from '@angular/platform-browser';
+import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -17,6 +17,6 @@ export const appConfig: ApplicationConfig = {
       useClass: AuthInterceptor,
       multi: true
     },
-    provideClientHydration()
+    provideClientHydration(withNoIncrementalHydration())
   ]
 };

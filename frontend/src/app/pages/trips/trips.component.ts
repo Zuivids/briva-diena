@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -19,112 +19,132 @@ const LATVIAN_MONTHS = [
 interface MonthOption { key: string; year: number; month: number; label: string; }
 
 @Component({
-  selector: 'app-trips',
-  standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
-  template: `
+    selector: 'app-trips',
+    imports: [CommonModule, RouterLink, FormsModule],
+    template: `
     <div class="trips-page">
       <div class="container py-5">
         <h2 class="page-title mb-4">CEĻOJUMI</h2>
-
+    
         <div class="page-layout">
-
+    
           <!-- FILTER SIDEBAR -->
           <aside class="filters-panel">
-
+    
             <div class="filter-group">
               <h6 class="filter-title">Mēnesis</h6>
-              <div *ngFor="let mo of availableMonths" class="filter-option">
-                <input type="checkbox" class="filter-check" [id]="'m-' + mo.key"
-                  [(ngModel)]="monthSel[mo.key]" (ngModelChange)="applyFilters()">
-                <label [for]="'m-' + mo.key">{{ mo.label }}</label>
-              </div>
-              <p *ngIf="availableMonths.length === 0" class="no-data">Nav datu</p>
-            </div>
-
-            <div class="filter-group">
-              <h6 class="filter-title">Ilgums (dienas)</h6>
-              <div *ngFor="let d of availableDurations" class="filter-option">
-                <input type="checkbox" class="filter-check" [id]="'d-' + d"
-                  [(ngModel)]="durationSel[d]" (ngModelChange)="applyFilters()">
-                <label [for]="'d-' + d">{{ d }} d.</label>
-              </div>
-              <p *ngIf="availableDurations.length === 0" class="no-data">Nav datu</p>
-            </div>
-
-            <div class="filter-group">
-              <h6 class="filter-title">Cena (€)</h6>
-              <div class="price-range">
-                <div class="price-field">
-                  <span class="price-label">No</span>
-                  <input type="number" class="price-input" placeholder="0" min="0"
-                    [(ngModel)]="minPrice" (ngModelChange)="applyFilters()">
-                </div>
-                <span class="price-sep">–</span>
-                <div class="price-field">
-                  <span class="price-label">Līdz</span>
-                  <input type="number" class="price-input" placeholder="∞" min="0"
-                    [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()">
-                </div>
-              </div>
-            </div>
-
-            <button *ngIf="hasActiveFilters" class="btn-reset" (click)="resetFilters()">
-              Notīrīt filtrus
-            </button>
-
-          </aside>
-
-          <!-- TRIPS GRID -->
-          <div class="trips-area">
-            <div *ngIf="filteredTrips.length > 0" class="row g-4">
-              <div *ngFor="let trip of pagedTrips" class="col-sm-6 col-xl-4">
-                <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="trip-card-link">
-                <div class="trip-card">
-                  <div class="trip-card-img"
-                    [style.backgroundImage]="bgImageUrl(coverMap[trip.id])"
-                    [class.no-cover]="!coverMap[trip.id]">
-                    <div *ngIf="trip.availableSpots === 0" class="soldout-overlay">Izpārdots</div>
+              @for (mo of availableMonths; track mo) {
+                <div class="filter-option">
+                  <input type="checkbox" class="filter-check" [id]="'m-' + mo.key"
+                    [(ngModel)]="monthSel[mo.key]" (ngModelChange)="applyFilters()">
+                    <label [for]="'m-' + mo.key">{{ mo.label }}</label>
                   </div>
-                  <div class="trip-card-body">
-                    <h2 class="trip-title">{{ trip.name }}</h2>
-                    <p class="trip-dates small mb-2">{{ trip.startDate | date:'dd.MM.yyyy' }} – {{ trip.endDate | date:'dd.MM.yyyy' }}</p>
-                    <p class="trip-spots small mb-2">Brīvās vietas: <strong>{{ trip.availableSpots }}</strong></p>
-                    <div class="trip-footer">
-                      <span class="trip-price">&#8364;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
-                      <div class="trip-actions">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="$event.preventDefault(); $event.stopPropagation(); goToTrip(trip)">Apskatīt</button>
-                        <button type="button" class="btn btn-sm btn-orange" (click)="$event.preventDefault(); $event.stopPropagation(); goToRegistration(trip)">Pieteikties</button>
+                }
+                @if (availableMonths.length === 0) {
+                  <p class="no-data">Nav datu</p>
+                }
+              </div>
+    
+              <div class="filter-group">
+                <h6 class="filter-title">Ilgums (dienas)</h6>
+                @for (d of availableDurations; track d) {
+                  <div class="filter-option">
+                    <input type="checkbox" class="filter-check" [id]="'d-' + d"
+                      [(ngModel)]="durationSel[d]" (ngModelChange)="applyFilters()">
+                      <label [for]="'d-' + d">{{ d }} d.</label>
+                    </div>
+                  }
+                  @if (availableDurations.length === 0) {
+                    <p class="no-data">Nav datu</p>
+                  }
+                </div>
+    
+                <div class="filter-group">
+                  <h6 class="filter-title">Cena (€)</h6>
+                  <div class="price-range">
+                    <div class="price-field">
+                      <span class="price-label">No</span>
+                      <input type="number" class="price-input" placeholder="0" min="0"
+                        [(ngModel)]="minPrice" (ngModelChange)="applyFilters()">
+                      </div>
+                      <span class="price-sep">–</span>
+                      <div class="price-field">
+                        <span class="price-label">Līdz</span>
+                        <input type="number" class="price-input" placeholder="∞" min="0"
+                          [(ngModel)]="maxPrice" (ngModelChange)="applyFilters()">
+                        </div>
                       </div>
                     </div>
+    
+                    @if (hasActiveFilters) {
+                      <button class="btn-reset" (click)="resetFilters()">
+                        Notīrīt filtrus
+                      </button>
+                    }
+    
+                  </aside>
+    
+                  <!-- TRIPS GRID -->
+                  <div class="trips-area">
+                    @if (filteredTrips.length > 0) {
+                      <div class="row g-4">
+                        @for (trip of pagedTrips; track trip) {
+                          <div class="col-sm-6 col-xl-4">
+                            <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="trip-card-link">
+                              <div class="trip-card">
+                                <div class="trip-card-img"
+                                  [style.backgroundImage]="bgImageUrl(coverMap[trip.id])"
+                                  [class.no-cover]="!coverMap[trip.id]">
+                                  @if (trip.availableSpots === 0) {
+                                    <div class="soldout-overlay">Izpārdots</div>
+                                  }
+                                </div>
+                                <div class="trip-card-body">
+                                  <h2 class="trip-title">{{ trip.name }}</h2>
+                                  <p class="trip-dates small mb-2">{{ trip.startDate | date:'dd.MM.yyyy' }} – {{ trip.endDate | date:'dd.MM.yyyy' }}</p>
+                                  <p class="trip-spots small mb-2">Brīvās vietas: <strong>{{ trip.availableSpots }}</strong></p>
+                                  <div class="trip-footer">
+                                    <span class="trip-price">&#8364;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
+                                    <div class="trip-actions">
+                                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="$event.preventDefault(); $event.stopPropagation(); goToTrip(trip)">Apskatīt</button>
+                                      <button type="button" class="btn btn-sm btn-orange" (click)="$event.preventDefault(); $event.stopPropagation(); goToRegistration(trip)">Pieteikties</button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </a>
+                          </div>
+                        }
+                      </div>
+                    }
+    
+                    @if (filteredTrips.length === 0 && !loading) {
+                      <div class="empty-state">
+                        <p class="text-muted">
+                          {{ trips.length === 0 ? 'Šobrīd nav pieejamu ceļojumu. Lūdzu, pārbaudiet vēlāk.' : 'Nav ceļojumu, kas atbilst filtriem.' }}
+                        </p>
+                      </div>
+                    }
+    
+                    <!-- PAGINATOR -->
+                    @if (totalPages > 1) {
+                      <div class="paginator">
+                        <button class="pag-btn" [disabled]="currentPage === 0" (click)="goToPage(currentPage - 1)">&#8249;</button>
+                        @for (p of pageNumbers; track p) {
+                          <button class="pag-btn" [class.pag-active]="p === currentPage" (click)="goToPage(p)">{{ p + 1 }}</button>
+                        }
+                        <button class="pag-btn" [disabled]="currentPage === totalPages - 1" (click)="goToPage(currentPage + 1)">&#8250;</button>
+                      </div>
+                    }
                   </div>
+    
                 </div>
-                </a>
               </div>
             </div>
-
-            <div *ngIf="filteredTrips.length === 0 && !loading" class="empty-state">
-              <p class="text-muted">
-                {{ trips.length === 0 ? 'Šobrīd nav pieejamu ceļojumu. Lūdzu, pārbaudiet vēlāk.' : 'Nav ceļojumu, kas atbilst filtriem.' }}
-              </p>
-            </div>
-
-            <!-- PAGINATOR -->
-            <div *ngIf="totalPages > 1" class="paginator">
-              <button class="pag-btn" [disabled]="currentPage === 0" (click)="goToPage(currentPage - 1)">&#8249;</button>
-              <ng-container *ngFor="let p of pageNumbers">
-                <button class="pag-btn" [class.pag-active]="p === currentPage" (click)="goToPage(p)">{{ p + 1 }}</button>
-              </ng-container>
-              <button class="pag-btn" [disabled]="currentPage === totalPages - 1" (click)="goToPage(currentPage + 1)">&#8250;</button>
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </div>
-
-  `,
-  styles: [`
+    
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .trips-page {
       min-height: 100vh;
       background: #f8f9fc;

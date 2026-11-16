@@ -1,38 +1,46 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { AdminStateService } from '../../shared/services/admin-state.service';
 import { AboutImageService } from '../../shared/services/about-image.service';
 import { SiteContentService } from '../../shared/services/site-content.service';
 import { splitLines, trackByIndex } from '../../shared/utils/text-lines.util';
 
 @Component({
-  selector: 'app-about',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
+    selector: 'app-about',
+    imports: [],
+    template: `
     <div class="about-page">
-
+    
       <div class="container py-5">
         <h2 class="page-title mb-5">BRĪVA DIENA</h2>
-
-        <div *ngFor="let t of sectionTexts; let i = index"
-             class="about-row"
-             [class.reversed]="i === 1">
-          <div class="about-row-text">
-            <div class="about-para" *ngIf="sectionTexts[i]">
-              <p *ngFor="let line of splitLines(sectionTexts[i]); trackBy: trackByIndex">{{ line || ' ' }}</p>
+    
+        @for (t of sectionTexts; track t; let i = $index) {
+          <div
+            class="about-row"
+            [class.reversed]="i === 1">
+            <div class="about-row-text">
+              @if (sectionTexts[i]) {
+                <div class="about-para">
+                  @for (line of splitLines(sectionTexts[i]); track $index) {
+                    <p>{{ line || ' ' }}</p>
+                  }
+                </div>
+              }
             </div>
+            @if (slotImages[i]) {
+              <div class="about-row-image">
+                <img [src]="slotImages[i]" alt="Par mums" class="about-image" />
+              </div>
+            }
           </div>
-          <div class="about-row-image" *ngIf="slotImages[i]">
-            <img [src]="slotImages[i]" alt="Par mums" class="about-image" />
-          </div>
-        </div>
-
+        }
+    
       </div>
-
+    
     </div>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .about-page { min-height: 60vh; }
 
     .page-title {

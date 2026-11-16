@@ -3,5 +3,10 @@
 *.env
 SECURITY.txt
 
+# IDE files (IntelliJ IDEA opened at the repository root)
+.idea/
+*.iml
+/out/
+
 # BFG cleanup reports
 ..bfg-report/

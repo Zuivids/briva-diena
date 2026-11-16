@@ -1,13 +1,12 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 @Component({
-  selector: 'app-footer',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'app-footer',
+    imports: [FormsModule, RouterLink],
+    template: `
     <footer class="site-footer">
       <div class="footer-inner container-fluid px-4 px-md-5">
 
@@ -80,7 +79,8 @@ import { RouterLink } from '@angular/router';
       </div>
     </footer>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .site-footer {
       background: #fff;
       border-top: 1px solid #e8e8e8;

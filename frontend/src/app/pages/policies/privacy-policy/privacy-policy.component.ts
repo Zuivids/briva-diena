@@ -1,11 +1,10 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
+
 
 @Component({
-  selector: 'app-privacy-policy',
-  standalone: true,
-  imports: [CommonModule],
-  template: `
+    selector: 'app-privacy-policy',
+    imports: [],
+    template: `
     <div class="policy-page">
       <div class="policy-header text-center">
         <div class="container">
@@ -192,7 +191,8 @@ import { CommonModule } from '@angular/common';
       </div>
     </div>
   `,
-  styles: [`
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .policy-page {
       min-height: 100vh;
     }

@@ -1,5 +1,5 @@
 import { APP_BASE_HREF } from '@angular/common';
-import { CommonEngine } from '@angular/ssr';
+import { CommonEngine } from '@angular/ssr/node';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -12,7 +12,15 @@ export function app(): express.Express {
   const browserDistFolder = resolve(serverDistFolder, '../browser');
   const indexHtml = join(serverDistFolder, 'index.server.html');
 
-  const commonEngine = new CommonEngine();
+  // Angular only renders requests for these host names (protection against Host header attacks);
+  // any other host gets a 500. NG_ALLOWED_HOSTS adds more, comma-separated, e.g. a server IP.
+  const allowedHosts = [
+    'brivadiena.lv',
+    'www.brivadiena.lv',
+    'localhost',
+    ...(process.env['NG_ALLOWED_HOSTS'] ?? '').split(',').map((h) => h.trim()).filter(Boolean),
+  ];
+  const commonEngine = new CommonEngine({ allowedHosts });
 
   server.set('view engine', 'html');
   server.set('views', browserDistFolder);
@@ -24,7 +32,7 @@ export function app(): express.Express {
   // and express.static's default "index" behavior would silently serve that
   // shell for "/" (and any other directory-style request) before the SSR
   // handler below ever ran.
-  server.get('**', express.static(browserDistFolder, {
+  server.use(express.static(browserDistFolder, {
     maxAge: '1y',
     index: false,
   }));
@@ -37,7 +45,12 @@ export function app(): express.Express {
   const SSR_CACHE_TTL_MS = Number(process.env['SSR_CACHE_TTL_MS']) || 60_000;
   const renderCache = new Map<string, { html: string; expires: number }>();
 
-  server.get('**', (req, res, next) => {
+  // Express 5 no longer accepts '**' as a path; this handles every remaining GET/HEAD request
+  server.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next();
+      return;
+    }
     const { protocol, originalUrl, baseUrl, headers } = req;
 
     const cached = renderCache.get(originalUrl);

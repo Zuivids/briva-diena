@@ -129,6 +129,13 @@ Environment="APP_IMAGES_PATH=/var/images"
 Environment="APP_ENCRYPTION_KEY=$APP_ENCRYPTION_KEY"
 Environment="APP_JWT_SECRET=$APP_JWT_SECRET"
 Environment="SERVER_FORWARD_HEADERS_STRATEGY=native"
+# Google reviews from the Business Profile (optional; see backend/GOOGLE_REVIEWS_SETUP.md).
+# While these are empty the site shows the Elfsight widget.
+Environment="APP_GOOGLE_BUSINESS_CLIENT_ID=${APP_GOOGLE_BUSINESS_CLIENT_ID:-}"
+Environment="APP_GOOGLE_BUSINESS_CLIENT_SECRET=${APP_GOOGLE_BUSINESS_CLIENT_SECRET:-}"
+Environment="APP_GOOGLE_BUSINESS_REFRESH_TOKEN=${APP_GOOGLE_BUSINESS_REFRESH_TOKEN:-}"
+Environment="APP_GOOGLE_BUSINESS_ACCOUNT_ID=${APP_GOOGLE_BUSINESS_ACCOUNT_ID:-}"
+Environment="APP_GOOGLE_BUSINESS_LOCATION_ID=${APP_GOOGLE_BUSINESS_LOCATION_ID:-}"
 
 [Install]
 WantedBy=multi-user.target

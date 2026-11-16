@@ -1,4 +1,4 @@
-﻿import { Component, HostListener, OnInit, OnDestroy } from '@angular/core';
+﻿import { Component, HostListener, OnInit, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TripService } from '../../shared/services/trip.service';
@@ -12,26 +12,28 @@ import { SeoService } from '../../shared/services/seo.service';
 interface TripImage { id: number; path: string; isCover: boolean; }
 
 @Component({
-  selector: 'app-trip-detail',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
-  template: `
+    selector: 'app-trip-detail',
+    imports: [CommonModule, RouterLink],
+    template: `
     <div class="trip-detail-page">
-
+    
       <!-- Loading -->
-      <div *ngIf="loading" class="text-center py-5">
-        <div class="spinner-border text-primary"></div>
-      </div>
-
+      @if (loading) {
+        <div class="text-center py-5">
+          <div class="spinner-border text-primary"></div>
+        </div>
+      }
+    
       <!-- Error -->
-      <div *ngIf="error" class="container py-5 text-center">
-        <p class="text-danger">{{ error }}</p>
-        <a routerLink="/trips" class="btn btn-outline-primary btn-sm">Atpakaļ uz ceļojumiem</a>
-      </div>
-
+      @if (error) {
+        <div class="container py-5 text-center">
+          <p class="text-danger">{{ error }}</p>
+          <a routerLink="/trips" class="btn btn-outline-primary btn-sm">Atpakaļ uz ceļojumiem</a>
+        </div>
+      }
+    
       <!-- Content -->
-      <ng-container *ngIf="!loading && trip">
-
+      @if (!loading && trip) {
         <!-- Hero image -->
         <div class="trip-hero" [style.backgroundImage]="bgImageUrl(heroImage, imageBase)">
           <div class="trip-hero-overlay">
@@ -48,90 +50,114 @@ interface TripImage { id: number; path: string; isCover: boolean; }
             </div>
           </div>
         </div>
-
         <div class="container py-5">
           <div class="row g-5">
-
             <!-- ── Left column ── -->
             <div class="col-lg-8 order-2 order-lg-1">
-
               <!-- Ko mēs piedzīvosim / description -->
-              <section class="detail-section" *ngIf="trip.description">
-                <h3 class="detail-heading">Ko mēs piedzīvosim</h3>
-                <div class="detail-text">
-                  <p *ngFor="let line of splitLines(trip.description); trackBy: trackByIndex">{{ line || ' ' }}</p>
-                </div>
-              </section>
-
+              @if (trip.description) {
+                <section class="detail-section">
+                  <h3 class="detail-heading">Ko mēs piedzīvosim</h3>
+                  <div class="detail-text">
+                    @for (line of splitLines(trip.description); track $index) {
+                      <p>{{ line || ' ' }}</p>
+                    }
+                  </div>
+                </section>
+              }
               <!-- Itinerary days -->
-              <section class="detail-section" *ngIf="itinerary.length > 0">
-                <h3 class="detail-heading">Dienas programma</h3>
-                <div *ngFor="let day of itinerary" class="itinerary-day">
-                  <div class="day-header">
-                    <span class="day-badge">{{ day.dayNumber }}. diena</span>
-                    <span *ngIf="day.date" class="day-date">{{ day.date | date:'dd.MM.yyyy' }}</span>
-                  </div>
-                  <div class="day-body" [class.has-image]="day.imagePath">
-                    <div class="day-desc">
-                      <p *ngFor="let line of splitLines(day.description); trackBy: trackByIndex">{{ line || ' ' }}</p>
+              @if (itinerary.length > 0) {
+                <section class="detail-section">
+                  <h3 class="detail-heading">Dienas programma</h3>
+                  @for (day of itinerary; track day) {
+                    <div class="itinerary-day">
+                      <div class="day-header">
+                        <span class="day-badge">{{ day.dayNumber }}. diena</span>
+                        @if (day.date) {
+                          <span class="day-date">{{ day.date | date:'dd.MM.yyyy' }}</span>
+                        }
+                      </div>
+                      <div class="day-body" [class.has-image]="day.imagePath">
+                        <div class="day-desc">
+                          @for (line of splitLines(day.description); track $index) {
+                            <p>{{ line || ' ' }}</p>
+                          }
+                        </div>
+                        @if (day.imagePath) {
+                          <img [src]="imageBase + day.imagePath"
+                            [alt]="'Diena ' + day.dayNumber"
+                            class="day-img"
+                            (click)="openLightbox(day.imagePath!)" />
+                        }
+                      </div>
                     </div>
-                    <img *ngIf="day.imagePath" [src]="imageBase + day.imagePath"
-                         [alt]="'Diena ' + day.dayNumber"
-                         class="day-img"
-                         (click)="openLightbox(day.imagePath!)" />
-                  </div>
-                </div>
-              </section>
-
+                  }
+                </section>
+              }
               <!-- Price included / Extra charge -->
-              <section class="detail-section" *ngIf="priceIncludedItems.length > 0 || extraChargeItems.length > 0">
-                <div *ngIf="priceIncludedItems.length > 0" class="price-items-group">
-                  <div class="price-group-label included-label">Iekļauts cenā</div>
-                  <div class="price-chips-row">
-                    <span *ngFor="let item of priceIncludedItems" class="price-chip included-chip">
-                      <span class="chip-icon">✓</span>{{ item }}
-                    </span>
-                  </div>
-                </div>
-                <div *ngIf="extraChargeItems.length > 0" class="price-items-group extra-group">
-                  <div class="price-group-label extra-label">Papildus izmaksas</div>
-                  <div class="price-chips-row">
-                    <span *ngFor="let item of extraChargeItems" class="price-chip extra-chip">
-                      <span class="chip-icon">✕</span>{{ item }}
-                    </span>
-                  </div>
-                </div>
-              </section>
-
+              @if (priceIncludedItems.length > 0 || extraChargeItems.length > 0) {
+                <section class="detail-section">
+                  @if (priceIncludedItems.length > 0) {
+                    <div class="price-items-group">
+                      <div class="price-group-label included-label">Iekļauts cenā</div>
+                      <div class="price-chips-row">
+                        @for (item of priceIncludedItems; track item) {
+                          <span class="price-chip included-chip">
+                            <span class="chip-icon">✓</span>{{ item }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  }
+                  @if (extraChargeItems.length > 0) {
+                    <div class="price-items-group extra-group">
+                      <div class="price-group-label extra-label">Papildus izmaksas</div>
+                      <div class="price-chips-row">
+                        @for (item of extraChargeItems; track item) {
+                          <span class="price-chip extra-chip">
+                            <span class="chip-icon">✕</span>{{ item }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  }
+                </section>
+              }
               <!-- Flight schedule -->
-              <section class="detail-section" *ngIf="flightSchedules.length > 0">
-                <h3 class="detail-heading">Lidojumu datumi un laiki</h3>
-                <div class="flight-schedule-list">
-                  <p *ngFor="let entry of flightSchedules" class="flight-entry">{{ entry }}</p>
-                </div>
-              </section>
-
+              @if (flightSchedules.length > 0) {
+                <section class="detail-section">
+                  <h3 class="detail-heading">Lidojumu datumi un laiki</h3>
+                  <div class="flight-schedule-list">
+                    @for (entry of flightSchedules; track entry) {
+                      <p class="flight-entry">{{ entry }}</p>
+                    }
+                  </div>
+                </section>
+              }
               <!-- Payment info -->
-              <section class="detail-section" *ngIf="trip.paymentInfo">
-                <h3 class="detail-heading">Apmaksas kārtība</h3>
-                <p class="detail-text">{{ trip.paymentInfo }}</p>
-              </section>
-
+              @if (trip.paymentInfo) {
+                <section class="detail-section">
+                  <h3 class="detail-heading">Apmaksas kārtība</h3>
+                  <p class="detail-text">{{ trip.paymentInfo }}</p>
+                </section>
+              }
               <!-- Image gallery (non-cover images) -->
-              <section class="detail-section" *ngIf="galleryImages.length > 0">
-                <h3 class="detail-heading">Foto galerija</h3>
-                <div class="gallery-grid">
-                  <img *ngFor="let img of galleryImages; let i = index"
-                       [src]="imageBase + img.path"
-                       [alt]="trip.name"
-                       class="gallery-img"
-                       (click)="openLightbox(img.path, i)"
-                  />
-                </div>
-              </section>
-
+              @if (galleryImages.length > 0) {
+                <section class="detail-section">
+                  <h3 class="detail-heading">Foto galerija</h3>
+                  <div class="gallery-grid">
+                    @for (img of galleryImages; track img; let i = $index) {
+                      <img
+                        [src]="imageBase + img.path"
+                        [alt]="trip.name"
+                        class="gallery-img"
+                        (click)="openLightbox(img.path, i)"
+                        />
+                    }
+                  </div>
+                </section>
+              }
             </div>
-
             <!-- booking card  -->
             <div class="col-lg-4 order-1 order-lg-2">
               <div class="booking-card">
@@ -140,73 +166,91 @@ interface TripImage { id: number; path: string; isCover: boolean; }
                   <span class="price-value">&euro;{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
                   <span class="price-per"> personai</span>
                 </div>
-
                 <ul class="booking-info-list">
                   <li>
                     <span><strong>Brīvas vietas: </strong>
-                      <span [class.text-danger]="trip.availableSpots <= 3">{{ trip.availableSpots }}</span>
-                    </span>
-                  </li>
+                    <span [class.text-danger]="trip.availableSpots <= 3">{{ trip.availableSpots }}</span>
+                  </span>
+                </li>
+                <li>
+                  <span><strong>Sākums:</strong> {{ trip.startDate | date:'dd.MM.yyyy' }}</span>
+                </li>
+                <li>
+                  <span><strong>Beigas:</strong> {{ trip.endDate | date:'dd.MM.yyyy' }}</span>
+                </li>
+                <li>
+                  <span><strong>Ilgums:</strong> {{ durationDays }} dienas</span>
+                </li>
+                @if (trip.airlineCompany) {
                   <li>
-                    <span><strong>Sākums:</strong> {{ trip.startDate | date:'dd.MM.yyyy' }}</span>
-                  </li>
-                  <li>
-                    <span><strong>Beigas:</strong> {{ trip.endDate | date:'dd.MM.yyyy' }}</span>
-                  </li>
-                  <li>
-                    <span><strong>Ilgums:</strong> {{ durationDays }} dienas</span>
-                  </li>
-                  <li *ngIf="trip.airlineCompany">
                     <span><strong>Aviosabiedrība:</strong> {{ trip.airlineCompany }}</span>
                   </li>
-                  <li *ngIf="trip.includedBaggageSize">
+                }
+                @if (trip.includedBaggageSize) {
+                  <li>
                     <span><strong>Cenā iekļautā bagāža:</strong> {{ trip.includedBaggageSize }}</span>
                   </li>
-                  <li *ngIf="trip.groupSize">
+                }
+                @if (trip.groupSize) {
+                  <li>
                     <span><strong>Dalībnieku skaits:</strong> {{ trip.groupSize }}</span>
                   </li>
-                  <li *ngIf="trip.transportationType">
+                }
+                @if (trip.transportationType) {
+                  <li>
                     <span><strong>Pārvietošanās:</strong> {{ trip.transportationType }}</span>
                   </li>
-                  <li *ngIf="trip.accommodation">
+                }
+                @if (trip.accommodation) {
+                  <li>
                     <span><strong>Naktsmītnes:</strong> {{ trip.accommodation }}</span>
                   </li>
-                </ul>
-
-                <a *ngIf="trip.availableSpots > 0"
-                   [routerLink]="['/registration', trip.id]"
-                   class="btn btn-book w-100">Pieteikties</a>
-                <button *ngIf="trip.availableSpots === 0" class="btn btn-book w-100" disabled>Pilns</button>
-              </div>
+                }
+              </ul>
+              @if (trip.availableSpots > 0) {
+                <a
+                  [routerLink]="['/registration', trip.id]"
+                class="btn btn-book w-100">Pieteikties</a>
+              }
+              @if (trip.availableSpots === 0) {
+                <button class="btn btn-book w-100" disabled>Pilns</button>
+              }
             </div>
-
           </div>
         </div>
-      </ng-container>
-
-      <!-- Lightbox -->
-      <div *ngIf="lightboxSrc" class="lightbox" (click)="closeLightbox()">
+      </div>
+    }
+    
+    <!-- Lightbox -->
+    @if (lightboxSrc) {
+      <div class="lightbox" (click)="closeLightbox()">
         <img [src]="imageBase + lightboxSrc" class="lightbox-img" (click)="$event.stopPropagation()" />
         <button class="lightbox-close" (click)="closeLightbox()">&#x2715;</button>
-        <button *ngIf="lightboxIndex !== null && galleryImages.length > 1"
-                class="lightbox-nav lightbox-prev"
-                (click)="lightboxPrev(); $event.stopPropagation()">
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-        </button>
-        <button *ngIf="lightboxIndex !== null && galleryImages.length > 1"
-                class="lightbox-nav lightbox-next"
-                (click)="lightboxNext(); $event.stopPropagation()">
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 18 15 12 9 6"/>
-          </svg>
-        </button>
+        @if (lightboxIndex !== null && galleryImages.length > 1) {
+          <button
+            class="lightbox-nav lightbox-prev"
+            (click)="lightboxPrev(); $event.stopPropagation()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+          </button>
+        }
+        @if (lightboxIndex !== null && galleryImages.length > 1) {
+          <button
+            class="lightbox-nav lightbox-next"
+            (click)="lightboxNext(); $event.stopPropagation()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+        }
       </div>
-
+    }
+    
     </div>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .trip-detail-page {
       min-height: 100vh;
       background: #f8f9fc;

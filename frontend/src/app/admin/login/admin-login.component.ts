@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService, LoginResponse } from '../../shared/services/auth.service';
@@ -8,18 +8,17 @@ import QRCode from 'qrcode';
 type LoginStep = 'credentials' | 'mfa-setup' | 'mfa-verify';
 
 @Component({
-  selector: 'app-admin-login',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'app-admin-login',
+    imports: [FormsModule],
+    template: `
     <div class="admin-login-page">
       <div class="container">
         <div class="row justify-content-center align-items-center min-vh-100">
           <div class="col-11 col-sm-9 col-md-5 col-lg-4">
             <div class="login-card">
-
+    
               <!-- Step 1: Username + Password -->
-              <ng-container *ngIf="step === 'credentials'">
+              @if (step === 'credentials') {
                 <div class="text-center mb-4">
                   <h2 class="login-title">Admin pieslēgšanās</h2>
                 </div>
@@ -27,88 +26,103 @@ type LoginStep = 'credentials' | 'mfa-setup' | 'mfa-verify';
                   <div class="mb-3">
                     <label for="username" class="form-label">Lietotājvārds</label>
                     <input id="username" type="text" [(ngModel)]="username" name="username"
-                           class="form-control" placeholder="Lietotājvārds"
-                           required autocomplete="username" />
-                  </div>
-                  <div class="mb-3">
-                    <label for="password" class="form-label">Parole</label>
-                    <input id="password" type="password" [(ngModel)]="password" name="password"
-                           class="form-control" placeholder="••••••"
-                           required autocomplete="current-password" />
-                  </div>
-                  <div *ngIf="error" class="alert alert-danger py-2 small mb-3" role="alert">{{ error }}</div>
-                  <button type="submit" class="btn btn-primary w-100" [disabled]="loading">
-                    <span *ngIf="loading" class="spinner-border spinner-border-sm me-2"></span>
-                    Pieslēgties
-                  </button>
-                </form>
-              </ng-container>
-
-              <!-- Step 2a: First-time MFA setup — scan QR code then enter first code -->
-              <ng-container *ngIf="step === 'mfa-setup'">
-                <div class="text-center mb-3">
-                  <h2 class="login-title">Drošības iestatīšana</h2>
-                  <p class="text-muted small mt-2">
-                    Skenē QR kodu ar autentifikācijas lietotni<br>
-                    (Google Authenticator, Authy vai līdzīgu).
-                  </p>
-                </div>
-                <div class="text-center mb-3">
-                  <img *ngIf="qrCodeDataUrl" [src]="qrCodeDataUrl" alt="TOTP QR Code" class="qr-code" />
-                </div>
-                <div class="secret-box mb-3">
-                  <span class="small text-muted d-block mb-1">Vai ievadi manuālo kodu:</span>
-                  <code class="secret-text">{{ totpSecret }}</code>
-                </div>
-                <form (ngSubmit)="onVerifyMfa()">
-                  <div class="mb-3">
-                    <label for="totpCode" class="form-label">6-ciparu kods no lietotnes</label>
-                    <input id="totpCode" type="text" inputmode="numeric" pattern="[0-9]{6}"
-                           [(ngModel)]="totpCode" name="totpCode"
-                           class="form-control totp-input"
-                           placeholder="000000" maxlength="6"
-                           required autocomplete="one-time-code" />
-                  </div>
-                  <div *ngIf="error" class="alert alert-danger py-2 small mb-3" role="alert">{{ error }}</div>
-                  <button type="submit" class="btn btn-primary w-100" [disabled]="loading">
-                    <span *ngIf="loading" class="spinner-border spinner-border-sm me-2"></span>
-                    Apstiprināt un ielogoties
-                  </button>
-                </form>
-              </ng-container>
-
-              <!-- Step 2b: Ongoing MFA — enter code only -->
-              <ng-container *ngIf="step === 'mfa-verify'">
-                <div class="text-center mb-4">
-                  <h2 class="login-title">Divfaktoru autentifikācija</h2>
-                  <p class="text-muted small mt-2">Ievadi 6-ciparu kodu no autentifikācijas lietotnes.</p>
-                </div>
-                <form (ngSubmit)="onVerifyMfa()">
-                  <div class="mb-3">
-                    <label for="totpCode2" class="form-label">Autentifikācijas kods</label>
-                    <input id="totpCode2" type="text" inputmode="numeric" pattern="[0-9]{6}"
-                           [(ngModel)]="totpCode" name="totpCode"
-                           class="form-control totp-input"
-                           placeholder="000000" maxlength="6"
-                           required autocomplete="one-time-code" />
-                  </div>
-                  <div *ngIf="error" class="alert alert-danger py-2 small mb-3" role="alert">{{ error }}</div>
-                  <button type="submit" class="btn btn-primary w-100" [disabled]="loading">
-                    <span *ngIf="loading" class="spinner-border spinner-border-sm me-2"></span>
-                    Pieslēgties
-                  </button>
-                  <button type="button" class="btn btn-link w-100 mt-2 small text-muted"
+                      class="form-control" placeholder="Lietotājvārds"
+                      required autocomplete="username" />
+                    </div>
+                    <div class="mb-3">
+                      <label for="password" class="form-label">Parole</label>
+                      <input id="password" type="password" [(ngModel)]="password" name="password"
+                        class="form-control" placeholder="••••••"
+                        required autocomplete="current-password" />
+                      </div>
+                      @if (error) {
+                        <div class="alert alert-danger py-2 small mb-3" role="alert">{{ error }}</div>
+                      }
+                      <button type="submit" class="btn btn-primary w-100" [disabled]="loading">
+                        @if (loading) {
+                          <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Pieslēgties
+                      </button>
+                    </form>
+                  }
+    
+                  <!-- Step 2a: First-time MFA setup — scan QR code then enter first code -->
+                  @if (step === 'mfa-setup') {
+                    <div class="text-center mb-3">
+                      <h2 class="login-title">Drošības iestatīšana</h2>
+                      <p class="text-muted small mt-2">
+                        Skenē QR kodu ar autentifikācijas lietotni<br>
+                        (Google Authenticator, Authy vai līdzīgu).
+                      </p>
+                    </div>
+                    <div class="text-center mb-3">
+                      @if (qrCodeDataUrl) {
+                        <img [src]="qrCodeDataUrl" alt="TOTP QR Code" class="qr-code" />
+                      }
+                    </div>
+                    <div class="secret-box mb-3">
+                      <span class="small text-muted d-block mb-1">Vai ievadi manuālo kodu:</span>
+                      <code class="secret-text">{{ totpSecret }}</code>
+                    </div>
+                    <form (ngSubmit)="onVerifyMfa()">
+                      <div class="mb-3">
+                        <label for="totpCode" class="form-label">6-ciparu kods no lietotnes</label>
+                        <input id="totpCode" type="text" inputmode="numeric" pattern="[0-9]{6}"
+                          [(ngModel)]="totpCode" name="totpCode"
+                          class="form-control totp-input"
+                          placeholder="000000" maxlength="6"
+                          required autocomplete="one-time-code" />
+                        </div>
+                        @if (error) {
+                          <div class="alert alert-danger py-2 small mb-3" role="alert">{{ error }}</div>
+                        }
+                        <button type="submit" class="btn btn-primary w-100" [disabled]="loading">
+                          @if (loading) {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                          }
+                          Apstiprināt un ielogoties
+                        </button>
+                      </form>
+                    }
+    
+                    <!-- Step 2b: Ongoing MFA — enter code only -->
+                    @if (step === 'mfa-verify') {
+                      <div class="text-center mb-4">
+                        <h2 class="login-title">Divfaktoru autentifikācija</h2>
+                        <p class="text-muted small mt-2">Ievadi 6-ciparu kodu no autentifikācijas lietotnes.</p>
+                      </div>
+                      <form (ngSubmit)="onVerifyMfa()">
+                        <div class="mb-3">
+                          <label for="totpCode2" class="form-label">Autentifikācijas kods</label>
+                          <input id="totpCode2" type="text" inputmode="numeric" pattern="[0-9]{6}"
+                            [(ngModel)]="totpCode" name="totpCode"
+                            class="form-control totp-input"
+                            placeholder="000000" maxlength="6"
+                            required autocomplete="one-time-code" />
+                          </div>
+                          @if (error) {
+                            <div class="alert alert-danger py-2 small mb-3" role="alert">{{ error }}</div>
+                          }
+                          <button type="submit" class="btn btn-primary w-100" [disabled]="loading">
+                            @if (loading) {
+                              <span class="spinner-border spinner-border-sm me-2"></span>
+                            }
+                            Pieslēgties
+                          </button>
+                          <button type="button" class="btn btn-link w-100 mt-2 small text-muted"
                           (click)="backToCredentials()">← Atpakaļ</button>
-                </form>
-              </ng-container>
-
+                        </form>
+                      }
+    
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .admin-login-page { background: #f0f2f8; min-height: 100vh; }
     .login-card {
       background: #fff;

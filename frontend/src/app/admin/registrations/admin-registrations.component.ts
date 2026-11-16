@@ -1,4 +1,4 @@
-﻿import { Component, OnInit } from '@angular/core';
+﻿import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -23,193 +23,216 @@ interface RegistrationRow {
 }
 
 @Component({
-  selector: 'app-admin-registrations',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'app-admin-registrations',
+    imports: [CommonModule, FormsModule],
+    template: `
     <div class="reg-admin-page">
       <div class="container-fluid py-4 px-4">
-
+    
         <div class="page-header mb-4">
           <h2 class="page-title">Pieteikumi</h2>
           <span class="badge-count">{{ filtered.length }} no {{ registrations.length }}</span>
         </div>
-
-        <div *ngIf="loading" class="text-center py-5">
-          <div class="spinner-border text-primary"></div>
-        </div>
-
-        <div *ngIf="error" class="alert alert-danger">{{ error }}</div>
-
-        <div *ngIf="!loading && registrations.length === 0 && !error" class="empty-state">
-          <p class="text-muted">Nav neviena pieteikuma.</p>
-        </div>
-
-        <div *ngIf="!loading && registrations.length > 0" class="table-card">
-          <div class="table-responsive">
-            <table class="table reg-table mb-0">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Vārds Uzvārds</th>
-                  <th>Telefons</th>
-                  <th>E-pasts</th>
-                  <th>Personas kods</th>
-                  <th>Pase / ID</th>
-                  <th>Pases der. termiņš</th>
-                  <th>Ceļojums</th>
-                  <th>Ceļojuma datums</th>
-                  <th>Statuss</th>
-                  <th>Reģistrācijas datums</th>
-                  <th></th>
-                </tr>
-                <tr class="filter-row">
-                  <th></th>
-                  <th><input type="text" [(ngModel)]="filterName" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th><input type="text" [(ngModel)]="filterPhone" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th><input type="text" [(ngModel)]="filterEmail" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th><input type="text" [(ngModel)]="filterPersonalId" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th><input type="text" [(ngModel)]="filterPassport" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th><input type="text" [(ngModel)]="filterPassportExpiry" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
-                  <th><input type="text" [(ngModel)]="filterTrip" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th><input type="text" [(ngModel)]="filterTripDate" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
-                  <th>
-                    <select [(ngModel)]="filterStatus" (ngModelChange)="onFilterChange()" class="filter-input filter-select">
-                      <option value="">Visi</option>
-                      <option value="PENDING">Gaida</option>
-                      <option value="CONFIRMED">Apstiprināts</option>
-                      <option value="CANCELLED">Atcelts</option>
-                    </select>
-                  </th>
-                  <th><input type="text" [(ngModel)]="filterCreatedAt" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <ng-container *ngFor="let r of paged">
+    
+        @if (loading) {
+          <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
+          </div>
+        }
+    
+        @if (error) {
+          <div class="alert alert-danger">{{ error }}</div>
+        }
+    
+        @if (!loading && registrations.length === 0 && !error) {
+          <div class="empty-state">
+            <p class="text-muted">Nav neviena pieteikuma.</p>
+          </div>
+        }
+    
+        @if (!loading && registrations.length > 0) {
+          <div class="table-card">
+            <div class="table-responsive">
+              <table class="table reg-table mb-0">
+                <thead>
                   <tr>
-                    <td class="text-muted small">{{ r.id }}</td>
-                    <td class="fw-semibold">{{ r.firstName }} {{ r.lastName }}</td>
-                    <td>{{ r.phone }}</td>
-                    <td>
-                      <a [href]="'mailto:' + r.email" class="email-link">{{ r.email }}</a>
-                    </td>
-                    <td>{{ r.personalIdNumber || '—' }}</td>
-                    <td>{{ r.passportNumber || '—' }}</td>
-                    <td>{{ r.passportExpirationDate ? (r.passportExpirationDate | date:'dd.MM.yyyy') : '—' }}</td>
-                    <td>{{ r.trip?.name || '—' }}</td>
-                    <td class="text-muted small">
-                      <span *ngIf="r.trip?.startDate">{{ r.trip!.startDate | date:'dd.MM.yyyy' }} – {{ r.trip!.endDate | date:'dd.MM.yyyy' }}</span>
-                      <span *ngIf="!r.trip?.startDate">—</span>
-                    </td>
-                    <td>
-                      <div class="status-cell">
-                        <select [(ngModel)]="r.status"
-                                (change)="updateStatus(r)"
-                                [disabled]="!!r.updating"
-                                class="status-select"
-                                [class]="'status-select status-' + (r.status | lowercase)">
-                          <option value="PENDING">Gaida</option>
-                          <option value="CONFIRMED">Apstiprināts</option>
-                          <option value="CANCELLED">Atcelts</option>
-                        </select>
-                        <span *ngIf="r.updating" class="spinner-border spinner-border-sm ms-1 text-primary"></span>
-                      </div>
-                    </td>
-                    <td class="text-muted small">{{ r.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
-                    <td>
-                      <div class="action-cell">
-                        <button class="btn-word" (click)="downloadWord(r)">Word</button>
-                        <button class="btn-pdf" (click)="downloadPdf(r)">PDF</button>
-                        <button class="btn-delete" (click)="deleteRegistration(r)">Dzēst</button>
-                      </div>
-                    </td>
+                    <th>#</th>
+                    <th>Vārds Uzvārds</th>
+                    <th>Telefons</th>
+                    <th>E-pasts</th>
+                    <th>Personas kods</th>
+                    <th>Pase / ID</th>
+                    <th>Pases der. termiņš</th>
+                    <th>Ceļojums</th>
+                    <th>Ceļojuma datums</th>
+                    <th>Statuss</th>
+                    <th>Reģistrācijas datums</th>
+                    <th></th>
                   </tr>
-                  <!-- Companion rows linked to this registration -->
-                  <tr *ngFor="let c of r.companions" class="companion-row">
-                    <td class="text-muted small companion-id">
-                      <span class="companion-badge">&#8627;</span> {{ c.id }}
-                    </td>
-                    <td>{{ c.firstName }} {{ c.lastName }}</td>
-                    <td>{{ c.phone }}</td>
-                    <td>
-                      <a [href]="'mailto:' + c.email" class="email-link">{{ c.email }}</a>
-                    </td>
-                    <td>{{ c.personalIdNumber || '—' }}</td>
-                    <td>{{ c.passportNumber || '—' }}</td>
-                    <td>{{ c.passportExpirationDate ? (c.passportExpirationDate | date:'dd.MM.yyyy') : '—' }}</td>
-                    <td>{{ c.trip?.name || '—' }}</td>
-                    <td class="text-muted small">
-                      <span *ngIf="c.trip?.startDate">{{ c.trip!.startDate | date:'dd.MM.yyyy' }} – {{ c.trip!.endDate | date:'dd.MM.yyyy' }}</span>
-                      <span *ngIf="!c.trip?.startDate">—</span>
-                    </td>
-                    <td>
-                      <div class="status-cell">
-                        <select [(ngModel)]="c.status"
-                                (change)="updateStatus(c)"
-                                [disabled]="!!c.updating"
-                                class="status-select"
-                                [class]="'status-select status-' + (c.status | lowercase)">
-                          <option value="PENDING">Gaida</option>
-                          <option value="CONFIRMED">Apstiprināts</option>
-                          <option value="CANCELLED">Atcelts</option>
-                        </select>
-                        <span *ngIf="c.updating" class="spinner-border spinner-border-sm ms-1 text-primary"></span>
-                      </div>
-                    </td>
-                    <td class="text-muted small">{{ c.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
-                    <td></td>
+                  <tr class="filter-row">
+                    <th></th>
+                    <th><input type="text" [(ngModel)]="filterName" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th><input type="text" [(ngModel)]="filterPhone" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th><input type="text" [(ngModel)]="filterEmail" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th><input type="text" [(ngModel)]="filterPersonalId" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th><input type="text" [(ngModel)]="filterPassport" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th><input type="text" [(ngModel)]="filterPassportExpiry" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
+                    <th><input type="text" [(ngModel)]="filterTrip" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th><input type="text" [(ngModel)]="filterTripDate" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
+                    <th>
+                      <select [(ngModel)]="filterStatus" (ngModelChange)="onFilterChange()" class="filter-input filter-select">
+                        <option value="">Visi</option>
+                        <option value="PENDING">Gaida</option>
+                        <option value="CONFIRMED">Apstiprināts</option>
+                        <option value="CANCELLED">Atcelts</option>
+                      </select>
+                    </th>
+                    <th><input type="text" [(ngModel)]="filterCreatedAt" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
+                    <th></th>
                   </tr>
-                </ng-container>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (r of paged; track r) {
+                    <tr>
+                      <td class="text-muted small">{{ r.id }}</td>
+                      <td class="fw-semibold">{{ r.firstName }} {{ r.lastName }}</td>
+                      <td>{{ r.phone }}</td>
+                      <td>
+                        <a [href]="'mailto:' + r.email" class="email-link">{{ r.email }}</a>
+                      </td>
+                      <td>{{ r.personalIdNumber || '—' }}</td>
+                      <td>{{ r.passportNumber || '—' }}</td>
+                      <td>{{ r.passportExpirationDate ? (r.passportExpirationDate | date:'dd.MM.yyyy') : '—' }}</td>
+                      <td>{{ r.trip?.name || '—' }}</td>
+                      <td class="text-muted small">
+                        @if (r.trip?.startDate) {
+                          <span>{{ r.trip!.startDate | date:'dd.MM.yyyy' }} – {{ r.trip!.endDate | date:'dd.MM.yyyy' }}</span>
+                        }
+                        @if (!r.trip?.startDate) {
+                          <span>—</span>
+                        }
+                      </td>
+                      <td>
+                        <div class="status-cell">
+                          <select [(ngModel)]="r.status"
+                            (change)="updateStatus(r)"
+                            [disabled]="!!r.updating"
+                            class="status-select"
+                            [class]="'status-select status-' + (r.status | lowercase)">
+                            <option value="PENDING">Gaida</option>
+                            <option value="CONFIRMED">Apstiprināts</option>
+                            <option value="CANCELLED">Atcelts</option>
+                          </select>
+                          @if (r.updating) {
+                            <span class="spinner-border spinner-border-sm ms-1 text-primary"></span>
+                          }
+                        </div>
+                      </td>
+                      <td class="text-muted small">{{ r.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
+                      <td>
+                        <div class="action-cell">
+                          <button class="btn-word" (click)="downloadWord(r)">Word</button>
+                          <button class="btn-pdf" (click)="downloadPdf(r)">PDF</button>
+                          <button class="btn-delete" (click)="deleteRegistration(r)">Dzēst</button>
+                        </div>
+                      </td>
+                    </tr>
+                    <!-- Companion rows linked to this registration -->
+                    @for (c of r.companions; track c) {
+                      <tr class="companion-row">
+                        <td class="text-muted small companion-id">
+                          <span class="companion-badge">&#8627;</span> {{ c.id }}
+                        </td>
+                        <td>{{ c.firstName }} {{ c.lastName }}</td>
+                        <td>{{ c.phone }}</td>
+                        <td>
+                          <a [href]="'mailto:' + c.email" class="email-link">{{ c.email }}</a>
+                        </td>
+                        <td>{{ c.personalIdNumber || '—' }}</td>
+                        <td>{{ c.passportNumber || '—' }}</td>
+                        <td>{{ c.passportExpirationDate ? (c.passportExpirationDate | date:'dd.MM.yyyy') : '—' }}</td>
+                        <td>{{ c.trip?.name || '—' }}</td>
+                        <td class="text-muted small">
+                          @if (c.trip?.startDate) {
+                            <span>{{ c.trip!.startDate | date:'dd.MM.yyyy' }} – {{ c.trip!.endDate | date:'dd.MM.yyyy' }}</span>
+                          }
+                          @if (!c.trip?.startDate) {
+                            <span>—</span>
+                          }
+                        </td>
+                        <td>
+                          <div class="status-cell">
+                            <select [(ngModel)]="c.status"
+                              (change)="updateStatus(c)"
+                              [disabled]="!!c.updating"
+                              class="status-select"
+                              [class]="'status-select status-' + (c.status | lowercase)">
+                              <option value="PENDING">Gaida</option>
+                              <option value="CONFIRMED">Apstiprināts</option>
+                              <option value="CANCELLED">Atcelts</option>
+                            </select>
+                            @if (c.updating) {
+                              <span class="spinner-border spinner-border-sm ms-1 text-primary"></span>
+                            }
+                          </div>
+                        </td>
+                        <td class="text-muted small">{{ c.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
+                        <td></td>
+                      </tr>
+                    }
+                  }
+                </tbody>
+              </table>
+            </div>
+            <!-- Pagination -->
+            <div class="pagination-bar">
+              <div class="page-size-wrap">
+                <span>Rādīt:</span>
+                <select [(ngModel)]="pageSize" (ngModelChange)="onFilterChange()" class="page-size-select">
+                  <option [ngValue]="10">10</option>
+                  <option [ngValue]="25">25</option>
+                  <option [ngValue]="50">50</option>
+                  <option [ngValue]="100">100</option>
+                </select>
+                <span>ierakstus</span>
+              </div>
+              <div class="page-info">
+                {{ filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1 }}–{{ currentPage * pageSize > filtered.length ? filtered.length : currentPage * pageSize }} no {{ filtered.length }}
+              </div>
+              <div class="page-nav">
+                <button class="page-btn" [disabled]="currentPage === 1" (click)="currentPage = currentPage - 1">&#8249;</button>
+                <span class="page-num">{{ currentPage }} / {{ pageCount }}</span>
+                <button class="page-btn" [disabled]="currentPage >= pageCount" (click)="currentPage = currentPage + 1">&#8250;</button>
+              </div>
+            </div>
           </div>
-
-          <!-- Pagination -->
-          <div class="pagination-bar">
-            <div class="page-size-wrap">
-              <span>Rādīt:</span>
-              <select [(ngModel)]="pageSize" (ngModelChange)="onFilterChange()" class="page-size-select">
-                <option [ngValue]="10">10</option>
-                <option [ngValue]="25">25</option>
-                <option [ngValue]="50">50</option>
-                <option [ngValue]="100">100</option>
-              </select>
-              <span>ierakstus</span>
-            </div>
-            <div class="page-info">
-              {{ filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1 }}–{{ currentPage * pageSize > filtered.length ? filtered.length : currentPage * pageSize }} no {{ filtered.length }}
-            </div>
-            <div class="page-nav">
-              <button class="page-btn" [disabled]="currentPage === 1" (click)="currentPage = currentPage - 1">&#8249;</button>
-              <span class="page-num">{{ currentPage }} / {{ pageCount }}</span>
-              <button class="page-btn" [disabled]="currentPage >= pageCount" (click)="currentPage = currentPage + 1">&#8250;</button>
-            </div>
-          </div>
-        </div>
-
+        }
+    
       </div>
     </div>
-
+    
     <!-- Delete confirmation modal -->
-    <div *ngIf="deleteTarget" class="modal-backdrop" (click)="cancelDelete()">
-      <div class="modal-box" (click)="$event.stopPropagation()">
-        <div class="modal-icon">
-          <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        </div>
-        <h3 class="modal-title">Dzēst pieteikumu?</h3>
-        <p class="modal-body">
-          Vai tiešām vēlaties neatgriezeniski dzēst pieteikumu:
-          <strong>{{ deleteTarget!.firstName }} {{ deleteTarget!.lastName }}</strong>?
-        </p>
-        <div class="modal-actions">
-          <button class="modal-btn-cancel" (click)="cancelDelete()">Atcelt</button>
-          <button class="modal-btn-confirm" (click)="confirmDelete()">Dzēst</button>
+    @if (deleteTarget) {
+      <div class="modal-backdrop" (click)="cancelDelete()">
+        <div class="modal-box" (click)="$event.stopPropagation()">
+          <div class="modal-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </div>
+          <h3 class="modal-title">Dzēst pieteikumu?</h3>
+          <p class="modal-body">
+            Vai tiešām vēlaties neatgriezeniski dzēst pieteikumu:
+            <strong>{{ deleteTarget!.firstName }} {{ deleteTarget!.lastName }}</strong>?
+          </p>
+          <div class="modal-actions">
+            <button class="modal-btn-cancel" (click)="cancelDelete()">Atcelt</button>
+            <button class="modal-btn-confirm" (click)="confirmDelete()">Dzēst</button>
+          </div>
         </div>
       </div>
-    </div>
-  `,
-  styles: [`
+    }
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .reg-admin-page {
       min-height: 100vh;
       background: #faf5f3;

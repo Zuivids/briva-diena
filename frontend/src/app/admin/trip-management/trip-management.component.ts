@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -38,417 +38,466 @@ interface TripForm {
 }
 
 @Component({
-  selector: 'app-trip-management',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'app-trip-management',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="tm-page">
-
+    
       <div class="container py-4">
-
+    
         <!-- ── Existing trips ── -->
-        <section class="admin-section" *ngIf="!showForm">
-          <div class="section-top-row">
-            <h4 class="section-heading">Esošie ceļojumi</h4>
-            <button class="btn btn-primary btn-sm" (click)="openCreateForm()">+ Pievienot ceļojumu</button>
-          </div>
-
-          <!-- ── Filters ── -->
-          <div class="admin-filters" *ngIf="!loadingTrips && trips.length > 0">
-            <div class="af-field">
-              <label class="af-label">Nosaukums</label>
-              <input type="text" class="form-control form-control-sm" placeholder="Meklēt..." [(ngModel)]="filterName" />
+        @if (!showForm) {
+          <section class="admin-section">
+            <div class="section-top-row">
+              <h4 class="section-heading">Esošie ceļojumi</h4>
+              <button class="btn btn-primary btn-sm" (click)="openCreateForm()">+ Pievienot ceļojumu</button>
             </div>
-            <div class="af-field">
-              <label class="af-label">Sākuma datums</label>
-              <input type="date" class="form-control form-control-sm" [(ngModel)]="filterStartDate" />
-            </div>
-            <div class="af-field">
-              <label class="af-label">Beigu datums</label>
-              <input type="date" class="form-control form-control-sm" [(ngModel)]="filterEndDate" />
-            </div>
-            <div class="af-field">
-              <label class="af-label">Ilgums (dienas)</label>
-              <input type="number" class="form-control form-control-sm" placeholder="piem., 7" min="1" [(ngModel)]="filterDuration" />
-            </div>
-            <button class="btn btn-sm btn-outline-secondary" (click)="clearAdminFilters()" *ngIf="hasAdminFilters">Notīrīt</button>
-          </div>
-
-          <div *ngIf="loadingTrips" class="text-center py-4">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-          </div>
-
-          <div *ngIf="!loadingTrips && filteredTrips.length === 0" class="text-muted py-3 text-center">
-            {{ trips.length === 0 ? 'Nav pievienotu ceļojumu.' : 'Nav ceļojumu, kas atbilst filtriem.' }}
-          </div>
-
-          <div class="trips-list" *ngIf="!loadingTrips && filteredTrips.length > 0">
-            <div *ngFor="let trip of filteredTrips" class="trip-list-item">
-              <div class="trip-list-info">
-                <strong class="trip-list-name">{{ trip.name }}</strong>
-                <div class="trip-list-meta">
-                  <span class="badge bg-secondary">{{ trip.startDate | date:'dd.MM.yyyy' }} – {{ trip.endDate | date:'dd.MM.yyyy' }}</span>
-                  <span class="badge bg-primary">€{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
-                  <span class="badge bg-light text-dark">{{ trip.availableSpots }} vietas</span>
-                  <span *ngIf="trip.landingSection === 'TOP'" class="badge bg-success">TOP</span>
-                  <span *ngIf="trip.landingSection === 'LAST_CHANCE'" class="badge bg-warning text-dark">Pēdējā iespēja</span>
-                  <span *ngIf="trip.hidden" class="badge bg-danger">Noslēpts</span>
+            <!-- ── Filters ── -->
+            @if (!loadingTrips && trips.length > 0) {
+              <div class="admin-filters">
+                <div class="af-field">
+                  <label class="af-label">Nosaukums</label>
+                  <input type="text" class="form-control form-control-sm" placeholder="Meklēt..." [(ngModel)]="filterName" />
                 </div>
-              </div>
-              <div class="trip-list-actions">
-                <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="btn btn-sm btn-outline-secondary" target="_blank">Apskatīt</a>
-                <button class="btn btn-sm btn-outline-primary" (click)="openEditForm(trip)">Rediģēt</button>
-                <button class="btn btn-sm btn-outline-info" (click)="copyTrip(trip)">Kopēt</button>
-                <button class="btn btn-sm" [ngClass]="trip.hidden ? 'btn-warning' : 'btn-outline-secondary'" (click)="toggleHidden(trip)">{{ trip.hidden ? 'Parādīt' : 'Noslēpt' }}</button>
-                <button class="btn btn-sm btn-outline-danger" (click)="deleteTrip(String(trip.id))">Dzēst</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- ── Create / Edit form ── -->
-        <section class="admin-section" *ngIf="showForm">
-          <div class="section-top-row mb-4">
-            <h4 class="section-heading">{{ editingTripId ? 'Rediģēt ceļojumu' : 'Jauns ceļojums' }}</h4>
-            <button class="btn btn-sm btn-outline-secondary" (click)="cancelForm()">✕ Atcelt</button>
-          </div>
-
-          <!-- Success -->
-          <div *ngIf="saveSuccess" class="alert alert-success py-2 mb-3">{{ saveSuccess }}</div>
-          <!-- Error -->
-          <div *ngIf="saveError" class="alert alert-danger py-2 mb-3">{{ saveError }}</div>
-
-          <!-- Progress bar -->
-          <div *ngIf="saving" class="mb-3">
-            <div class="progress" style="height:6px">
-              <div class="progress-bar progress-bar-striped progress-bar-animated"
-                   [style.width]="saveProgress + '%'"></div>
-            </div>
-            <small class="text-muted">Saglabā... {{ saveProgress }}%</small>
-          </div>
-
-          <!-- ── 1. Cover photo ── -->
-          <div class="form-section">
-            <h5 class="section-label">1. Titulfoto</h5>
-            <div class="photo-upload-area">
-              <div *ngIf="coverPhotoPreview" class="cover-preview">
-                <img [src]="coverPhotoPreview" alt="Cover preview" />
-              </div>
-              <div *ngIf="!coverPhotoPreview" class="cover-placeholder">
-                <span>Nav izvēlēts attēls</span>
-              </div>
-              <label class="btn btn-outline-primary btn-sm mt-2 upload-label">
-                {{ coverPhotoPreview ? 'Mainīt titulfoto' : 'Izvēlēties titulfoto' }}
-                <input type="file" accept="image/*" class="visually-hidden" (change)="onCoverPhotoChange($event)" />
-              </label>
-            </div>
-          </div>
-
-          <!-- ── 2. Trip name ── -->
-          <div class="form-section">
-            <h5 class="section-label">2. Ceļojuma nosaukums</h5>
-            <input type="text" [(ngModel)]="form.name" name="name"
-                   class="form-control field-input" placeholder="piem., Itālija — Toskāna un Roma" />
-          </div>
-
-          <!-- ── 3. Dates ── -->
-          <div class="form-section">
-            <h5 class="section-label">3. Datumi</h5>
-            <div class="row g-3">
-              <div class="col-sm-6">
-                <label class="field-label">No datuma <span class="req">*</span></label>
-                <input type="date" [(ngModel)]="form.startDate" name="startDate" class="form-control field-input" (ngModelChange)="onStartDateChange($event)" />
-              </div>
-              <div class="col-sm-6">
-                <label class="field-label">Līdz datumam <span class="req">*</span></label>
-                <input type="date" [(ngModel)]="form.endDate" name="endDate" class="form-control field-input" />
-              </div>
-            </div>
-          </div>
-
-          <!-- ── 4. Price ── -->
-          <div class="form-section">
-            <h5 class="section-label">4. Cena</h5>
-            <div class="input-group" style="max-width:220px">
-              <span class="input-group-text">€</span>
-              <input type="number" [(ngModel)]="form.priceEur" name="priceEur"
-                     class="form-control field-input" min="0" step="0.01" placeholder="1899" />
-            </div>
-          </div>
-
-          <!-- ── 5. Duration / Available spots / Group size ── -->
-          <div class="form-section">
-            <h5 class="section-label">5. Ilgums, vietas un grupas izmērs</h5>
-            <div class="row g-3">
-              <div class="col-md-4">
-                <label class="field-label">Ceļojuma ilgums (dienas)</label>
-                <div class="form-control field-input bg-light text-muted" style="cursor:default">
-                  {{ durationDays > 0 ? durationDays + ' dienas' : '—' }}
+                <div class="af-field">
+                  <label class="af-label">Sākuma datums</label>
+                  <input type="date" class="form-control form-control-sm" [(ngModel)]="filterStartDate" />
                 </div>
-                <small class="text-muted">Aprēķināts automātiski no datumiem</small>
-              </div>
-              <div class="col-md-4">
-                <label class="field-label">Brīvās vietas <span class="req">*</span></label>
-                <input type="number" [(ngModel)]="form.availableSpots" name="availableSpots"
-                       class="form-control field-input" min="0" placeholder="20" />
-              </div>
-              <div class="col-md-4">
-                <label class="field-label">Grupas izmērs (cilvēki)</label>
-                <input type="number" [(ngModel)]="form.groupSize" name="groupSize"
-                       class="form-control field-input" min="0" placeholder="piem., 15" />
-              </div>
-            </div>
-          </div>
-
-          <!-- ── 6. Transport / Accommodation ── -->
-          <div class="form-section">
-            <h5 class="section-label">6. Transports un izmitināšana</h5>
-            <div class="row g-3">
-              <div class="col-sm-6">
-                <label class="field-label">Pārvietošanās</label>
-                <input type="text" [(ngModel)]="form.transportationType" name="transportationType"
-                       class="form-control field-input" placeholder="piem., privātais transfers, publiskie kuģīši" />
-              </div>
-              <div class="col-sm-6">
-                <label class="field-label">Naktsmītnes</label>
-                <input type="text" [(ngModel)]="form.accommodation" name="accommodation"
-                       class="form-control field-input" placeholder="piem., viesnīca numuriņos pa divi" />
-              </div>
-            </div>
-          </div>
-
-          <!-- ── 7. Airline / Baggage ── -->
-          <div class="form-section">
-            <h5 class="section-label">7. Aviokompānija un bagāža</h5>
-            <div class="row g-3">
-              <div class="col-sm-6">
-                <label class="field-label">Aviokompānija</label>
-                <input type="text" [(ngModel)]="form.airlineCompany" name="airlineCompany"
-                       class="form-control field-input" placeholder="piem., Ryanair" />
-              </div>
-              <div class="col-sm-6">
-                <label class="field-label">Iekļautā bagāžas norma</label>
-                <input type="text" [(ngModel)]="form.includedBaggageSize" name="includedBaggageSize"
-                       class="form-control field-input" placeholder="piem., 8 kg rokas bagāža" />
-              </div>
-            </div>
-          </div>
-
-          <!-- ── 8. Price included / Extra charge ── -->
-          <div class="form-section">
-            <h5 class="section-label">8. Iekļauts cenā un Papildus izmaksas</h5>
-            <div class="row g-4">
-              <div class="col-sm-6">
-                <label class="field-label">Iekļauts cenā</label>
-                <div *ngFor="let item of priceIncludedItems; let i = index; trackBy: trackByIndex" class="flight-entry-row">
-                  <input type="text" [(ngModel)]="priceIncludedItems[i]" [name]="'priceIncluded' + i"
-                         class="form-control field-input" placeholder="piem., Avioreisi" />
-                  <button *ngIf="priceIncludedItems.length > 1" type="button"
-                          class="btn btn-sm btn-outline-danger ms-2"
-                          (click)="removePriceIncluded(i)">✕</button>
+                <div class="af-field">
+                  <label class="af-label">Beigu datums</label>
+                  <input type="date" class="form-control form-control-sm" [(ngModel)]="filterEndDate" />
                 </div>
-                <button type="button" class="btn btn-outline-success btn-sm mt-2" (click)="addPriceIncluded()">+ Pievienot</button>
-              </div>
-              <div class="col-sm-6">
-                <label class="field-label">Papildus izmaksas</label>
-                <div *ngFor="let item of extraChargeItems; let i = index; trackBy: trackByIndex" class="flight-entry-row">
-                  <input type="text" [(ngModel)]="extraChargeItems[i]" [name]="'extraCharge' + i"
-                         class="form-control field-input" placeholder="piem., Pārbaudīta bagāža" />
-                  <button *ngIf="extraChargeItems.length > 1" type="button"
-                          class="btn btn-sm btn-outline-danger ms-2"
-                          (click)="removeExtraCharge(i)">✕</button>
+                <div class="af-field">
+                  <label class="af-label">Ilgums (dienas)</label>
+                  <input type="number" class="form-control form-control-sm" placeholder="piem., 7" min="1" [(ngModel)]="filterDuration" />
                 </div>
-                <button type="button" class="btn btn-outline-danger btn-sm mt-2" (click)="addExtraCharge()">+ Pievienot</button>
+                @if (hasAdminFilters) {
+                  <button class="btn btn-sm btn-outline-secondary" (click)="clearAdminFilters()">Notīrīt</button>
+                }
               </div>
-            </div>
-          </div>
-
-          <!-- ── 9. Ko mēs piedzīvosim ── -->
-          <div class="form-section">
-            <h5 class="section-label">9. Ko mēs piedzīvosim</h5>
-            <textarea [(ngModel)]="form.description" name="description"
-                      class="form-control field-input" rows="5"
-                      placeholder="Aprakstiet ceļojuma galvenos iespaidus un pieredzi..."></textarea>
-          </div>
-
-          <!-- ── 10. Itinerary days ── -->
-          <div class="form-section">
-            <h5 class="section-label">10.Ceļojuma dienas apraksts</h5>
-
-            <div *ngFor="let day of days; let i = index" class="day-card">
-              <div class="day-card-header">
-                <span class="day-badge">{{ i + 1 }}. diena</span>
-                <button *ngIf="i > 0" type="button" class="btn btn-sm btn-outline-danger btn-remove-day"
-                        (click)="removeDay(i)">✕ Noņemt</button>
+            }
+            @if (loadingTrips) {
+              <div class="text-center py-4">
+                <div class="spinner-border spinner-border-sm text-primary"></div>
               </div>
-              <div class="row g-3">
-                <div class="col-sm-4">
-                  <label class="field-label">Datums</label>
-                  <input type="date" [(ngModel)]="day.date" [name]="'dayDate' + i"
-                         class="form-control field-input" />
-                </div>
-                <div class="col-sm-8">
-                  <label class="field-label">Apraksts</label>
-                  <textarea [(ngModel)]="day.description" [name]="'dayDesc' + i"
-                            class="form-control field-input" rows="3"
-                            [placeholder]="'Aprakstiet ' + (i+1) + '. dienas aktivitātes...'"></textarea>
-                </div>
-                <div class="col-12">
-                  <label class="field-label">Dienas foto <span class="optional">(nav obligāts)</span></label>
-                  <div class="day-photo-row">
-                    <div *ngIf="day.imagePreview || day.existingImagePath" class="day-photo-thumb">
-                      <img [src]="day.imagePreview || (imageBase + day.existingImagePath)" alt="Day photo" />
-                    </div>
-                    <label class="btn btn-outline-secondary btn-sm upload-label">
-                      {{ day.imagePreview || day.existingImagePath ? 'Mainīt foto' : 'Pievienot foto' }}
-                      <input type="file" accept="image/*" class="visually-hidden"
-                             (change)="onDayImageChange($event, i)" />
-                    </label>
-                    <button *ngIf="day.imagePreview || day.existingImagePath"
-                            type="button" class="btn btn-sm btn-outline-danger ms-2"
-                            (click)="removeDayImage(i)">✕</button>
-                  </div>
-                </div>
+            }
+            @if (!loadingTrips && filteredTrips.length === 0) {
+              <div class="text-muted py-3 text-center">
+                {{ trips.length === 0 ? 'Nav pievienotu ceļojumu.' : 'Nav ceļojumu, kas atbilst filtriem.' }}
               </div>
-            </div>
-
-            <button type="button" class="btn btn-outline-primary btn-sm mt-3" (click)="addDay()">
-              + Pievienot vēl dienu
-            </button>
-          </div>
-
-          <!-- ── 11. Flight schedule ── -->
-          <div class="form-section">
-            <h5 class="section-label">11. Lidojumu datumi un laiki</h5>
-
-            <div *ngFor="let entry of flightSchedules; let i = index; trackBy: trackByIndex" class="flight-entry-row">
-              <input type="text" [(ngModel)]="flightSchedules[i]" [name]="'flight' + i"
-                     class="form-control field-input"
-                     placeholder="piem., Rīga – Milāna (08:25 – 10:10) 13.06.2026" />
-              <button *ngIf="flightSchedules.length > 1" type="button"
-                      class="btn btn-sm btn-outline-danger ms-2"
-                      (click)="removeFlightEntry(i)">✕</button>
-            </div>
-
-            <button type="button" class="btn btn-outline-primary btn-sm mt-3" (click)="addFlightEntry()">
-              + Pievienot lidojumu
-            </button>
-          </div>
-
-          <!-- ── 12. Apmaksas kārtība ── -->
-          <div class="form-section">
-            <h5 class="section-label">12. Apmaksas kārtība</h5>
-            <textarea [(ngModel)]="form.paymentInfo" name="paymentInfo"
-                      class="form-control field-input" rows="5"
-                      placeholder="Aprakstiet apmaksas kārtību..."></textarea>
-          </div>
-
-          <!-- ── 13. Additional photos ── -->
-          <div class="form-section">
-            <h5 class="section-label">13. Papildu foto galerija</h5>
-            <div class="additional-photos-grid">
-              <div *ngFor="let img of existingAdditionalImages; let i = index" class="add-photo-thumb">
-                <img [src]="'/images/' + img.path" alt="Photo {{i+1}}" />
-                <button type="button" class="remove-photo-btn" (click)="removeExistingAdditionalImage(i)">✕</button>
-              </div>
-              <div *ngFor="let preview of additionalPhotoPreviews; let i = index" class="add-photo-thumb">
-                <img [src]="preview" alt="New photo {{i+1}}" />
-                <button type="button" class="remove-photo-btn" (click)="removeAdditionalPhoto(i)">✕</button>
-              </div>
-              <label class="add-photo-add-btn upload-label">
-                <span>+ Pievienot<br/>foto</span>
-                <input type="file" accept="image/*" multiple class="visually-hidden"
-                       (change)="onAdditionalPhotosChange($event)" />
-              </label>
-            </div>
-          </div>
-
-          <!-- ── Admin: Landing section ── -->
-          <div class="form-section">
-            <h5 class="section-label">Rādīt sākumlapā</h5>
-            <select [(ngModel)]="form.landingSection" name="landingSection" class="form-select field-input" style="max-width:280px">
-              <option value="">Nerādīt</option>
-              <option value="TOP">Gaidāmie ceļojumi</option>
-              <option value="LAST_CHANCE">Pēdējā iespēja</option>
-            </select>
-          </div>
-
-          <!-- ── Submit ── -->
-          <div class="form-actions">
-            <button type="button" class="btn btn-primary btn-save" (click)="saveTrip()" [disabled]="saving">
-              <span *ngIf="saving" class="spinner-border spinner-border-sm me-2"></span>
-              {{ saving ? 'Saglabā...' : (editingTripId ? 'Atjaunināt ceļojumu' : 'Saglabāt ceļojumu') }}
-            </button>
-            <button type="button" class="btn btn-outline-secondary" (click)="cancelForm()" [disabled]="saving">
-              Atcelt
-            </button>
-          </div>
-
-        </section>
-
-        <!-- ── Future trips teaser card (fixed at top) ── -->
-                <section class="admin-section future-card-section">
-                  <div class="section-top-row">
-                    <h4 class="section-heading">"Jaunumi par ceļojumiem" </h4>
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" id="futureCardEnabled" [(ngModel)]="futureCardEnabled">
-                      <label class="form-check-label" for="futureCardEnabled">Rādīt</label>
-                    </div>
-                  </div>
-                  <div class="future-card-form">
-                    <input type="text" class="form-control field-input" [(ngModel)]="futureCardTitle" placeholder="Kartītes virsraksts" />
-                    <button class="btn btn-primary btn-sm" [disabled]="futureCardSaving" (click)="saveFutureCardConfig()">
-                      {{ futureCardSaving ? 'Saglabā...' : 'Saglabāt' }}
-                    </button>
-                    <span *ngIf="futureCardSaveMsg" class="future-card-msg">{{ futureCardSaveMsg }}</span>
-                  </div>
-
-                  <div class="future-card-intro-row">
-                    <label class="af-label">Ievada teksts lapā "Jaunumi par ceļojumiem"</label>
-                    <textarea class="form-control field-input" rows="3" [(ngModel)]="futureCardIntroText"></textarea>
-                  </div>
-
-                  <div class="future-card-image-row">
-                    <div class="future-card-image-preview">
-                      <img *ngIf="futureCardImagePath" [src]="imageBase + futureCardImagePath" alt="Kartītes attēls" />
-                      <span *ngIf="!futureCardImagePath" class="text-muted small">Nav attēla</span>
-                    </div>
-                    <label class="btn btn-outline-primary btn-sm upload-label">
-                      {{ futureCardImagePath ? 'Mainīt attēlu' : 'Pievienot attēlu' }}
-                      <input type="file" accept="image/*" class="visually-hidden" (change)="onFutureCardImageChange($event)" />
-                    </label>
-                    <span *ngIf="futureCardImageUploading" class="future-card-msg">Augšupielādē...</span>
-                  </div>
-
-                  <div class="future-topics-block">
-                    <h5 class="section-label">Tēmas lapā "Jaunumi par ceļojumiem"</h5>
-                    <div *ngFor="let topic of futureTopics" class="future-topic-row">
-                      <div class="future-topic-image-cell">
-                        <div class="future-topic-image-preview">
-                          <img *ngIf="topic.imagePath" [src]="'/images/' + topic.imagePath" alt="" />
-                        </div>
-                        <label class="btn btn-outline-primary btn-sm upload-label">
-                          {{ topic.imagePath ? 'Mainīt' : 'Pievienot' }}
-                          <input type="file" accept="image/*" class="visually-hidden" (change)="onFutureTopicImageChange(topic, $event)" />
-                        </label>
+            }
+            @if (!loadingTrips && filteredTrips.length > 0) {
+              <div class="trips-list">
+                @for (trip of filteredTrips; track trip) {
+                  <div class="trip-list-item">
+                    <div class="trip-list-info">
+                      <strong class="trip-list-name">{{ trip.name }}</strong>
+                      <div class="trip-list-meta">
+                        <span class="badge bg-secondary">{{ trip.startDate | date:'dd.MM.yyyy' }} – {{ trip.endDate | date:'dd.MM.yyyy' }}</span>
+                        <span class="badge bg-primary">€{{ (trip.priceCents / 100) | number:'1.0-0' }}</span>
+                        <span class="badge bg-light text-dark">{{ trip.availableSpots }} vietas</span>
+                        @if (trip.landingSection === 'TOP') {
+                          <span class="badge bg-success">TOP</span>
+                        }
+                        @if (trip.landingSection === 'LAST_CHANCE') {
+                          <span class="badge bg-warning text-dark">Pēdējā iespēja</span>
+                        }
+                        @if (trip.hidden) {
+                          <span class="badge bg-danger">Noslēpts</span>
+                        }
                       </div>
-                      <input type="text" class="form-control form-control-sm" [(ngModel)]="topic.title" placeholder="Virsraksts" />
-                      <input type="text" class="form-control form-control-sm" [(ngModel)]="topic.description" placeholder="Apraksts" />
-                      <button class="btn btn-sm btn-outline-primary" [disabled]="futureTopicSaving[topic.id]" (click)="saveFutureTopic(topic)">
-                        {{ futureTopicSaving[topic.id] ? 'Saglabā...' : 'Saglabāt' }}
-                      </button>
-                      <button class="btn btn-sm btn-outline-danger" (click)="deleteFutureTopic(topic)">Dzēst</button>
-                      <span *ngIf="futureTopicImageUploading[topic.id]; else topicSaveMsg" class="future-card-msg">Augšupielādē...</span>
-                      <ng-template #topicSaveMsg><span *ngIf="futureTopicSaveMsg[topic.id]" class="future-card-msg">{{ futureTopicSaveMsg[topic.id] }}</span></ng-template>
                     </div>
-                    <button class="btn btn-sm btn-outline-secondary mt-2" (click)="addFutureTopic()">+ Pievienot tēmu</button>
+                    <div class="trip-list-actions">
+                      <a [routerLink]="tripDetailPath(trip.name, trip.startDate)" class="btn btn-sm btn-outline-secondary" target="_blank">Apskatīt</a>
+                      <button class="btn btn-sm btn-outline-primary" (click)="openEditForm(trip)">Rediģēt</button>
+                      <button class="btn btn-sm btn-outline-info" (click)="copyTrip(trip)">Kopēt</button>
+                      <button class="btn btn-sm" [ngClass]="trip.hidden ? 'btn-warning' : 'btn-outline-secondary'" (click)="toggleHidden(trip)">{{ trip.hidden ? 'Parādīt' : 'Noslēpt' }}</button>
+                      <button class="btn btn-sm btn-outline-danger" (click)="deleteTrip(String(trip.id))">Dzēst</button>
+                    </div>
                   </div>
-                </section>
-
-      </div>
-    </div>
-  `,
-  styles: [`
+                }
+              </div>
+            }
+          </section>
+        }
+    
+        <!-- ── Create / Edit form ── -->
+        @if (showForm) {
+          <section class="admin-section">
+            <div class="section-top-row mb-4">
+              <h4 class="section-heading">{{ editingTripId ? 'Rediģēt ceļojumu' : 'Jauns ceļojums' }}</h4>
+              <button class="btn btn-sm btn-outline-secondary" (click)="cancelForm()">✕ Atcelt</button>
+            </div>
+            <!-- Success -->
+            @if (saveSuccess) {
+              <div class="alert alert-success py-2 mb-3">{{ saveSuccess }}</div>
+            }
+            <!-- Error -->
+            @if (saveError) {
+              <div class="alert alert-danger py-2 mb-3">{{ saveError }}</div>
+            }
+            <!-- Progress bar -->
+            @if (saving) {
+              <div class="mb-3">
+                <div class="progress" style="height:6px">
+                  <div class="progress-bar progress-bar-striped progress-bar-animated"
+                  [style.width]="saveProgress + '%'"></div>
+                </div>
+                <small class="text-muted">Saglabā... {{ saveProgress }}%</small>
+              </div>
+            }
+            <!-- ── 1. Cover photo ── -->
+            <div class="form-section">
+              <h5 class="section-label">1. Titulfoto</h5>
+              <div class="photo-upload-area">
+                @if (coverPhotoPreview) {
+                  <div class="cover-preview">
+                    <img [src]="coverPhotoPreview" alt="Cover preview" />
+                  </div>
+                }
+                @if (!coverPhotoPreview) {
+                  <div class="cover-placeholder">
+                    <span>Nav izvēlēts attēls</span>
+                  </div>
+                }
+                <label class="btn btn-outline-primary btn-sm mt-2 upload-label">
+                  {{ coverPhotoPreview ? 'Mainīt titulfoto' : 'Izvēlēties titulfoto' }}
+                  <input type="file" accept="image/*" class="visually-hidden" (change)="onCoverPhotoChange($event)" />
+                </label>
+              </div>
+            </div>
+            <!-- ── 2. Trip name ── -->
+            <div class="form-section">
+              <h5 class="section-label">2. Ceļojuma nosaukums</h5>
+              <input type="text" [(ngModel)]="form.name" name="name"
+                class="form-control field-input" placeholder="piem., Itālija — Toskāna un Roma" />
+              </div>
+              <!-- ── 3. Dates ── -->
+              <div class="form-section">
+                <h5 class="section-label">3. Datumi</h5>
+                <div class="row g-3">
+                  <div class="col-sm-6">
+                    <label class="field-label">No datuma <span class="req">*</span></label>
+                    <input type="date" [(ngModel)]="form.startDate" name="startDate" class="form-control field-input" (ngModelChange)="onStartDateChange($event)" />
+                  </div>
+                  <div class="col-sm-6">
+                    <label class="field-label">Līdz datumam <span class="req">*</span></label>
+                    <input type="date" [(ngModel)]="form.endDate" name="endDate" class="form-control field-input" />
+                  </div>
+                </div>
+              </div>
+              <!-- ── 4. Price ── -->
+              <div class="form-section">
+                <h5 class="section-label">4. Cena</h5>
+                <div class="input-group" style="max-width:220px">
+                  <span class="input-group-text">€</span>
+                  <input type="number" [(ngModel)]="form.priceEur" name="priceEur"
+                    class="form-control field-input" min="0" step="0.01" placeholder="1899" />
+                  </div>
+                </div>
+                <!-- ── 5. Duration / Available spots / Group size ── -->
+                <div class="form-section">
+                  <h5 class="section-label">5. Ilgums, vietas un grupas izmērs</h5>
+                  <div class="row g-3">
+                    <div class="col-md-4">
+                      <label class="field-label">Ceļojuma ilgums (dienas)</label>
+                      <div class="form-control field-input bg-light text-muted" style="cursor:default">
+                        {{ durationDays > 0 ? durationDays + ' dienas' : '—' }}
+                      </div>
+                      <small class="text-muted">Aprēķināts automātiski no datumiem</small>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="field-label">Brīvās vietas <span class="req">*</span></label>
+                      <input type="number" [(ngModel)]="form.availableSpots" name="availableSpots"
+                        class="form-control field-input" min="0" placeholder="20" />
+                      </div>
+                      <div class="col-md-4">
+                        <label class="field-label">Grupas izmērs (cilvēki)</label>
+                        <input type="number" [(ngModel)]="form.groupSize" name="groupSize"
+                          class="form-control field-input" min="0" placeholder="piem., 15" />
+                        </div>
+                      </div>
+                    </div>
+                    <!-- ── 6. Transport / Accommodation ── -->
+                    <div class="form-section">
+                      <h5 class="section-label">6. Transports un izmitināšana</h5>
+                      <div class="row g-3">
+                        <div class="col-sm-6">
+                          <label class="field-label">Pārvietošanās</label>
+                          <input type="text" [(ngModel)]="form.transportationType" name="transportationType"
+                            class="form-control field-input" placeholder="piem., privātais transfers, publiskie kuģīši" />
+                          </div>
+                          <div class="col-sm-6">
+                            <label class="field-label">Naktsmītnes</label>
+                            <input type="text" [(ngModel)]="form.accommodation" name="accommodation"
+                              class="form-control field-input" placeholder="piem., viesnīca numuriņos pa divi" />
+                            </div>
+                          </div>
+                        </div>
+                        <!-- ── 7. Airline / Baggage ── -->
+                        <div class="form-section">
+                          <h5 class="section-label">7. Aviokompānija un bagāža</h5>
+                          <div class="row g-3">
+                            <div class="col-sm-6">
+                              <label class="field-label">Aviokompānija</label>
+                              <input type="text" [(ngModel)]="form.airlineCompany" name="airlineCompany"
+                                class="form-control field-input" placeholder="piem., Ryanair" />
+                              </div>
+                              <div class="col-sm-6">
+                                <label class="field-label">Iekļautā bagāžas norma</label>
+                                <input type="text" [(ngModel)]="form.includedBaggageSize" name="includedBaggageSize"
+                                  class="form-control field-input" placeholder="piem., 8 kg rokas bagāža" />
+                                </div>
+                              </div>
+                            </div>
+                            <!-- ── 8. Price included / Extra charge ── -->
+                            <div class="form-section">
+                              <h5 class="section-label">8. Iekļauts cenā un Papildus izmaksas</h5>
+                              <div class="row g-4">
+                                <div class="col-sm-6">
+                                  <label class="field-label">Iekļauts cenā</label>
+                                  @for (item of priceIncludedItems; track $index; let i = $index) {
+                                    <div class="flight-entry-row">
+                                      <input type="text" [(ngModel)]="priceIncludedItems[i]" [name]="'priceIncluded' + i"
+                                        class="form-control field-input" placeholder="piem., Avioreisi" />
+                                        @if (priceIncludedItems.length > 1) {
+                                          <button type="button"
+                                            class="btn btn-sm btn-outline-danger ms-2"
+                                          (click)="removePriceIncluded(i)">✕</button>
+                                        }
+                                      </div>
+                                    }
+                                    <button type="button" class="btn btn-outline-success btn-sm mt-2" (click)="addPriceIncluded()">+ Pievienot</button>
+                                  </div>
+                                  <div class="col-sm-6">
+                                    <label class="field-label">Papildus izmaksas</label>
+                                    @for (item of extraChargeItems; track $index; let i = $index) {
+                                      <div class="flight-entry-row">
+                                        <input type="text" [(ngModel)]="extraChargeItems[i]" [name]="'extraCharge' + i"
+                                          class="form-control field-input" placeholder="piem., Pārbaudīta bagāža" />
+                                          @if (extraChargeItems.length > 1) {
+                                            <button type="button"
+                                              class="btn btn-sm btn-outline-danger ms-2"
+                                            (click)="removeExtraCharge(i)">✕</button>
+                                          }
+                                        </div>
+                                      }
+                                      <button type="button" class="btn btn-outline-danger btn-sm mt-2" (click)="addExtraCharge()">+ Pievienot</button>
+                                    </div>
+                                  </div>
+                                </div>
+                                <!-- ── 9. Ko mēs piedzīvosim ── -->
+                                <div class="form-section">
+                                  <h5 class="section-label">9. Ko mēs piedzīvosim</h5>
+                                  <textarea [(ngModel)]="form.description" name="description"
+                                    class="form-control field-input" rows="5"
+                                  placeholder="Aprakstiet ceļojuma galvenos iespaidus un pieredzi..."></textarea>
+                                </div>
+                                <!-- ── 10. Itinerary days ── -->
+                                <div class="form-section">
+                                  <h5 class="section-label">10.Ceļojuma dienas apraksts</h5>
+                                  @for (day of days; track day; let i = $index) {
+                                    <div class="day-card">
+                                      <div class="day-card-header">
+                                        <span class="day-badge">{{ i + 1 }}. diena</span>
+                                        @if (i > 0) {
+                                          <button type="button" class="btn btn-sm btn-outline-danger btn-remove-day"
+                                          (click)="removeDay(i)">✕ Noņemt</button>
+                                        }
+                                      </div>
+                                      <div class="row g-3">
+                                        <div class="col-sm-4">
+                                          <label class="field-label">Datums</label>
+                                          <input type="date" [(ngModel)]="day.date" [name]="'dayDate' + i"
+                                            class="form-control field-input" />
+                                          </div>
+                                          <div class="col-sm-8">
+                                            <label class="field-label">Apraksts</label>
+                                            <textarea [(ngModel)]="day.description" [name]="'dayDesc' + i"
+                                              class="form-control field-input" rows="3"
+                                            [placeholder]="'Aprakstiet ' + (i+1) + '. dienas aktivitātes...'"></textarea>
+                                          </div>
+                                          <div class="col-12">
+                                            <label class="field-label">Dienas foto <span class="optional">(nav obligāts)</span></label>
+                                            <div class="day-photo-row">
+                                              @if (day.imagePreview || day.existingImagePath) {
+                                                <div class="day-photo-thumb">
+                                                  <img [src]="day.imagePreview || (imageBase + day.existingImagePath)" alt="Day photo" />
+                                                </div>
+                                              }
+                                              <label class="btn btn-outline-secondary btn-sm upload-label">
+                                                {{ day.imagePreview || day.existingImagePath ? 'Mainīt foto' : 'Pievienot foto' }}
+                                                <input type="file" accept="image/*" class="visually-hidden"
+                                                  (change)="onDayImageChange($event, i)" />
+                                                </label>
+                                                @if (day.imagePreview || day.existingImagePath) {
+                                                  <button
+                                                    type="button" class="btn btn-sm btn-outline-danger ms-2"
+                                                  (click)="removeDayImage(i)">✕</button>
+                                                }
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      }
+                                      <button type="button" class="btn btn-outline-primary btn-sm mt-3" (click)="addDay()">
+                                        + Pievienot vēl dienu
+                                      </button>
+                                    </div>
+                                    <!-- ── 11. Flight schedule ── -->
+                                    <div class="form-section">
+                                      <h5 class="section-label">11. Lidojumu datumi un laiki</h5>
+                                      @for (entry of flightSchedules; track $index; let i = $index) {
+                                        <div class="flight-entry-row">
+                                          <input type="text" [(ngModel)]="flightSchedules[i]" [name]="'flight' + i"
+                                            class="form-control field-input"
+                                            placeholder="piem., Rīga – Milāna (08:25 – 10:10) 13.06.2026" />
+                                            @if (flightSchedules.length > 1) {
+                                              <button type="button"
+                                                class="btn btn-sm btn-outline-danger ms-2"
+                                              (click)="removeFlightEntry(i)">✕</button>
+                                            }
+                                          </div>
+                                        }
+                                        <button type="button" class="btn btn-outline-primary btn-sm mt-3" (click)="addFlightEntry()">
+                                          + Pievienot lidojumu
+                                        </button>
+                                      </div>
+                                      <!-- ── 12. Apmaksas kārtība ── -->
+                                      <div class="form-section">
+                                        <h5 class="section-label">12. Apmaksas kārtība</h5>
+                                        <textarea [(ngModel)]="form.paymentInfo" name="paymentInfo"
+                                          class="form-control field-input" rows="5"
+                                        placeholder="Aprakstiet apmaksas kārtību..."></textarea>
+                                      </div>
+                                      <!-- ── 13. Additional photos ── -->
+                                      <div class="form-section">
+                                        <h5 class="section-label">13. Papildu foto galerija</h5>
+                                        <div class="additional-photos-grid">
+                                          @for (img of existingAdditionalImages; track img; let i = $index) {
+                                            <div class="add-photo-thumb">
+                                              <img [src]="'/images/' + img.path" alt="Photo {{i+1}}" />
+                                              <button type="button" class="remove-photo-btn" (click)="removeExistingAdditionalImage(i)">✕</button>
+                                            </div>
+                                          }
+                                          @for (preview of additionalPhotoPreviews; track preview; let i = $index) {
+                                            <div class="add-photo-thumb">
+                                              <img [src]="preview" alt="New photo {{i+1}}" />
+                                              <button type="button" class="remove-photo-btn" (click)="removeAdditionalPhoto(i)">✕</button>
+                                            </div>
+                                          }
+                                          <label class="add-photo-add-btn upload-label">
+                                            <span>+ Pievienot<br/>foto</span>
+                                            <input type="file" accept="image/*" multiple class="visually-hidden"
+                                              (change)="onAdditionalPhotosChange($event)" />
+                                            </label>
+                                          </div>
+                                        </div>
+                                        <!-- ── Admin: Landing section ── -->
+                                        <div class="form-section">
+                                          <h5 class="section-label">Rādīt sākumlapā</h5>
+                                          <select [(ngModel)]="form.landingSection" name="landingSection" class="form-select field-input" style="max-width:280px">
+                                            <option value="">Nerādīt</option>
+                                            <option value="TOP">Gaidāmie ceļojumi</option>
+                                            <option value="LAST_CHANCE">Pēdējā iespēja</option>
+                                          </select>
+                                        </div>
+                                        <!-- ── Submit ── -->
+                                        <div class="form-actions">
+                                          <button type="button" class="btn btn-primary btn-save" (click)="saveTrip()" [disabled]="saving">
+                                            @if (saving) {
+                                              <span class="spinner-border spinner-border-sm me-2"></span>
+                                            }
+                                            {{ saving ? 'Saglabā...' : (editingTripId ? 'Atjaunināt ceļojumu' : 'Saglabāt ceļojumu') }}
+                                          </button>
+                                          <button type="button" class="btn btn-outline-secondary" (click)="cancelForm()" [disabled]="saving">
+                                            Atcelt
+                                          </button>
+                                        </div>
+                                      </section>
+                                    }
+    
+                                    <!-- ── Future trips teaser card (fixed at top) ── -->
+                                    <section class="admin-section future-card-section">
+                                      <div class="section-top-row">
+                                        <h4 class="section-heading">"Jaunumi par ceļojumiem" </h4>
+                                        <div class="form-check form-switch">
+                                          <input class="form-check-input" type="checkbox" id="futureCardEnabled" [(ngModel)]="futureCardEnabled">
+                                          <label class="form-check-label" for="futureCardEnabled">Rādīt</label>
+                                        </div>
+                                      </div>
+                                      <div class="future-card-form">
+                                        <input type="text" class="form-control field-input" [(ngModel)]="futureCardTitle" placeholder="Kartītes virsraksts" />
+                                        <button class="btn btn-primary btn-sm" [disabled]="futureCardSaving" (click)="saveFutureCardConfig()">
+                                          {{ futureCardSaving ? 'Saglabā...' : 'Saglabāt' }}
+                                        </button>
+                                        @if (futureCardSaveMsg) {
+                                          <span class="future-card-msg">{{ futureCardSaveMsg }}</span>
+                                        }
+                                      </div>
+    
+                                      <div class="future-card-intro-row">
+                                        <label class="af-label">Ievada teksts lapā "Jaunumi par ceļojumiem"</label>
+                                        <textarea class="form-control field-input" rows="3" [(ngModel)]="futureCardIntroText"></textarea>
+                                      </div>
+    
+                                      <div class="future-card-image-row">
+                                        <div class="future-card-image-preview">
+                                          @if (futureCardImagePath) {
+                                            <img [src]="imageBase + futureCardImagePath" alt="Kartītes attēls" />
+                                          }
+                                          @if (!futureCardImagePath) {
+                                            <span class="text-muted small">Nav attēla</span>
+                                          }
+                                        </div>
+                                        <label class="btn btn-outline-primary btn-sm upload-label">
+                                          {{ futureCardImagePath ? 'Mainīt attēlu' : 'Pievienot attēlu' }}
+                                          <input type="file" accept="image/*" class="visually-hidden" (change)="onFutureCardImageChange($event)" />
+                                        </label>
+                                        @if (futureCardImageUploading) {
+                                          <span class="future-card-msg">Augšupielādē...</span>
+                                        }
+                                      </div>
+    
+                                      <div class="future-topics-block">
+                                        <h5 class="section-label">Tēmas lapā "Jaunumi par ceļojumiem"</h5>
+                                        @for (topic of futureTopics; track topic) {
+                                          <div class="future-topic-row">
+                                            <div class="future-topic-image-cell">
+                                              <div class="future-topic-image-preview">
+                                                @if (topic.imagePath) {
+                                                  <img [src]="'/images/' + topic.imagePath" alt="" />
+                                                }
+                                              </div>
+                                              <label class="btn btn-outline-primary btn-sm upload-label">
+                                                {{ topic.imagePath ? 'Mainīt' : 'Pievienot' }}
+                                                <input type="file" accept="image/*" class="visually-hidden" (change)="onFutureTopicImageChange(topic, $event)" />
+                                              </label>
+                                            </div>
+                                            <input type="text" class="form-control form-control-sm" [(ngModel)]="topic.title" placeholder="Virsraksts" />
+                                            <input type="text" class="form-control form-control-sm" [(ngModel)]="topic.description" placeholder="Apraksts" />
+                                            <button class="btn btn-sm btn-outline-primary" [disabled]="futureTopicSaving[topic.id]" (click)="saveFutureTopic(topic)">
+                                              {{ futureTopicSaving[topic.id] ? 'Saglabā...' : 'Saglabāt' }}
+                                            </button>
+                                            <button class="btn btn-sm btn-outline-danger" (click)="deleteFutureTopic(topic)">Dzēst</button>
+                                            @if (futureTopicImageUploading[topic.id]) {
+                                              <span class="future-card-msg">Augšupielādē...</span>
+                                            } @else {
+                                              @if (futureTopicSaveMsg[topic.id]) {
+                                                <span class="future-card-msg">{{ futureTopicSaveMsg[topic.id] }}</span>
+                                              }
+                                            }
+                                          </div>
+                                        }
+                                        <button class="btn btn-sm btn-outline-secondary mt-2" (click)="addFutureTopic()">+ Pievienot tēmu</button>
+                                      </div>
+                                    </section>
+    
+                                  </div>
+                                </div>
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .tm-page { min-height: 100vh; background: #faf5f3; }
 
     .panel-header {

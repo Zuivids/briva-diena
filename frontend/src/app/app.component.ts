@@ -1,5 +1,5 @@
-import { Component, OnInit, Inject } from '@angular/core';
-import { DOCUMENT, AsyncPipe } from '@angular/common';
+import { Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
 import { Router, NavigationStart, RouterOutlet } from '@angular/router';
 import { filter, skip, take } from 'rxjs/operators';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
@@ -7,10 +7,9 @@ import { FooterComponent } from './shared/components/footer/footer.component';
 import { SplashService } from './shared/services/splash.service';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, AsyncPipe],
-  template: `
+    selector: 'app-root',
+    imports: [RouterOutlet, NavbarComponent, FooterComponent, AsyncPipe],
+    template: `
     <div class="ng-splash" [class.visible]="splashService.visible$ | async">
       <div class="splash-logo">Brīva Diena</div>
       <div class="splash-spinner"></div>
@@ -19,7 +18,8 @@ import { SplashService } from './shared/services/splash.service';
     <router-outlet></router-outlet>
     <app-footer></app-footer>
   `,
-  styleUrl: './app.component.css'
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styleUrl: './app.component.css'
 })
 export class AppComponent implements OnInit {
   title = 'frontend';

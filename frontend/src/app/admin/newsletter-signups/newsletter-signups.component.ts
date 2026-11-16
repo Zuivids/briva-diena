@@ -1,16 +1,15 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NewsletterService, NewsletterSignup } from '../../shared/services/newsletter.service';
 
 @Component({
-  selector: 'app-admin-newsletter-signups',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
+    selector: 'app-admin-newsletter-signups',
+    imports: [CommonModule, FormsModule],
+    template: `
     <div class="jaunumi-page">
       <div class="container-fluid py-4 px-4">
-
+    
         <div class="page-header mb-4">
           <h2 class="page-title">Jaunumi</h2>
           <span class="badge-count">{{ filtered.length }} no {{ signups.length }}</span>
@@ -18,98 +17,122 @@ import { NewsletterService, NewsletterSignup } from '../../shared/services/newsl
             <input type="checkbox" [checked]="allFilteredSelected" (change)="toggleSelectAll()" />
             Atzīmēt visus
           </label>
-          <span *ngIf="selectedIds.size > 0" class="badge-count">{{ selectedIds.size }} atlasīti</span>
+          @if (selectedIds.size > 0) {
+            <span class="badge-count">{{ selectedIds.size }} atlasīti</span>
+          }
         </div>
-
-        <div *ngIf="loading" class="text-center py-5">
-          <div class="spinner-border text-primary"></div>
-        </div>
-
-        <div *ngIf="error" class="alert alert-danger">{{ error }}</div>
-
-        <div *ngIf="!loading && !error && signups.length === 0" class="empty-state">
-          <p class="text-muted">Vēl neviens nav pieteicies jaunumiem.</p>
-        </div>
-
-        <div *ngIf="!loading && signups.length > 0" class="table-card">
-          <div class="table-responsive">
-            <table class="table jn-table mb-0">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>E-pasts</th>
-                  <th>Tēma</th>
-                  <th>Pieteikšanās datums</th>
-                  <th></th>
-                </tr>
-                <tr class="filter-row">
-                  <th></th>
-                  <th><input type="text" [(ngModel)]="filterEmail" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
-                  <th>
-                    <select [(ngModel)]="filterTopic" (ngModelChange)="onFilterChange()" class="filter-input filter-select">
-                      <option value="">Visas</option>
-                      <option *ngFor="let t of uniqueTopics" [value]="t">{{ t }}</option>
-                    </select>
-                  </th>
-                  <th><input type="text" [(ngModel)]="filterCreatedAt" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr *ngFor="let s of paged">
-                  <td class="text-muted small">{{ s.id }}</td>
-                  <td>
-                    <a *ngIf="editingId !== s.id" [href]="'mailto:' + s.email" class="email-link">{{ s.email }}</a>
-                    <input *ngIf="editingId === s.id" type="email" [(ngModel)]="editEmail" class="filter-input" />
-                  </td>
-                  <td>
-                    <span *ngIf="editingId !== s.id" class="topic-badge">{{ s.topic }}</span>
-                    <input *ngIf="editingId === s.id" type="text" [(ngModel)]="editTopic" class="filter-input" />
-                  </td>
-                  <td class="text-muted small">{{ s.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
-                  <td class="row-actions">
-                    <input type="checkbox" [checked]="isSelected(s.id)" (change)="toggleSelected(s.id)" />
-                    <ng-container *ngIf="editingId === s.id; else viewActions">
-                      <button class="btn-edit" [disabled]="rowSaving" (click)="saveEdit(s)">Saglabāt</button>
-                      <button class="btn-cancel" [disabled]="rowSaving" (click)="cancelEdit()">Atcelt</button>
-                      <span *ngIf="rowError" class="row-error">{{ rowError }}</span>
-                    </ng-container>
-                    <ng-template #viewActions>
-                      <button class="btn-edit" (click)="startEdit(s)">Rediģēt</button>
-                      <button class="btn-delete" (click)="deleteRecord(s)">Dzēst</button>
-                    </ng-template>
-                  </td>
-                </tr>
-                <tr *ngIf="filtered.length === 0">
-                  <td colspan="5" class="text-muted text-center py-4">Nav ierakstu, kas atbilst filtriem.</td>
-                </tr>
-              </tbody>
-            </table>
+    
+        @if (loading) {
+          <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
           </div>
-
-          <!-- Pagination -->
-          <div class="pagination-bar">
-            <div class="page-size-wrap">
-              <span>Rādīt:</span>
-              <select [(ngModel)]="pageSize" (ngModelChange)="onFilterChange()" class="page-size-select">
-                <option [ngValue]="10">10</option>
-                <option [ngValue]="25">25</option>
-                <option [ngValue]="50">50</option>
-                <option [ngValue]="100">100</option>
-              </select>
-              <span>ierakstus</span>
+        }
+    
+        @if (error) {
+          <div class="alert alert-danger">{{ error }}</div>
+        }
+    
+        @if (!loading && !error && signups.length === 0) {
+          <div class="empty-state">
+            <p class="text-muted">Vēl neviens nav pieteicies jaunumiem.</p>
+          </div>
+        }
+    
+        @if (!loading && signups.length > 0) {
+          <div class="table-card">
+            <div class="table-responsive">
+              <table class="table jn-table mb-0">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>E-pasts</th>
+                    <th>Tēma</th>
+                    <th>Pieteikšanās datums</th>
+                    <th></th>
+                  </tr>
+                  <tr class="filter-row">
+                    <th></th>
+                    <th><input type="text" [(ngModel)]="filterEmail" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="Meklēt..." /></th>
+                    <th>
+                      <select [(ngModel)]="filterTopic" (ngModelChange)="onFilterChange()" class="filter-input filter-select">
+                        <option value="">Visas</option>
+                        @for (t of uniqueTopics; track t) {
+                          <option [value]="t">{{ t }}</option>
+                        }
+                      </select>
+                    </th>
+                    <th><input type="text" [(ngModel)]="filterCreatedAt" (ngModelChange)="onFilterChange()" class="filter-input" placeholder="dd.mm.gggg" /></th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of paged; track s) {
+                    <tr>
+                      <td class="text-muted small">{{ s.id }}</td>
+                      <td>
+                        @if (editingId !== s.id) {
+                          <a [href]="'mailto:' + s.email" class="email-link">{{ s.email }}</a>
+                        }
+                        @if (editingId === s.id) {
+                          <input type="email" [(ngModel)]="editEmail" class="filter-input" />
+                        }
+                      </td>
+                      <td>
+                        @if (editingId !== s.id) {
+                          <span class="topic-badge">{{ s.topic }}</span>
+                        }
+                        @if (editingId === s.id) {
+                          <input type="text" [(ngModel)]="editTopic" class="filter-input" />
+                        }
+                      </td>
+                      <td class="text-muted small">{{ s.createdAt | date:'dd.MM.yyyy HH:mm' }}</td>
+                      <td class="row-actions">
+                        <input type="checkbox" [checked]="isSelected(s.id)" (change)="toggleSelected(s.id)" />
+                        @if (editingId === s.id) {
+                          <button class="btn-edit" [disabled]="rowSaving" (click)="saveEdit(s)">Saglabāt</button>
+                          <button class="btn-cancel" [disabled]="rowSaving" (click)="cancelEdit()">Atcelt</button>
+                          @if (rowError) {
+                            <span class="row-error">{{ rowError }}</span>
+                          }
+                        } @else {
+                          <button class="btn-edit" (click)="startEdit(s)">Rediģēt</button>
+                          <button class="btn-delete" (click)="deleteRecord(s)">Dzēst</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                  @if (filtered.length === 0) {
+                    <tr>
+                      <td colspan="5" class="text-muted text-center py-4">Nav ierakstu, kas atbilst filtriem.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
             </div>
-            <div class="page-info">
-              {{ filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1 }}–{{ currentPage * pageSize > filtered.length ? filtered.length : currentPage * pageSize }} no {{ filtered.length }}
-            </div>
-            <div class="page-nav">
-              <button class="page-btn" [disabled]="currentPage === 1" (click)="currentPage = currentPage - 1">&#8249;</button>
-              <span class="page-num">{{ currentPage }} / {{ pageCount }}</span>
-              <button class="page-btn" [disabled]="currentPage >= pageCount" (click)="currentPage = currentPage + 1">&#8250;</button>
+            <!-- Pagination -->
+            <div class="pagination-bar">
+              <div class="page-size-wrap">
+                <span>Rādīt:</span>
+                <select [(ngModel)]="pageSize" (ngModelChange)="onFilterChange()" class="page-size-select">
+                  <option [ngValue]="10">10</option>
+                  <option [ngValue]="25">25</option>
+                  <option [ngValue]="50">50</option>
+                  <option [ngValue]="100">100</option>
+                </select>
+                <span>ierakstus</span>
+              </div>
+              <div class="page-info">
+                {{ filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1 }}–{{ currentPage * pageSize > filtered.length ? filtered.length : currentPage * pageSize }} no {{ filtered.length }}
+              </div>
+              <div class="page-nav">
+                <button class="page-btn" [disabled]="currentPage === 1" (click)="currentPage = currentPage - 1">&#8249;</button>
+                <span class="page-num">{{ currentPage }} / {{ pageCount }}</span>
+                <button class="page-btn" [disabled]="currentPage >= pageCount" (click)="currentPage = currentPage + 1">&#8250;</button>
+              </div>
             </div>
           </div>
-        </div>
-
+        }
+    
         <div class="admin-section copy-section mt-4">
           <h4 class="section-heading">Kopēt atlasītos e-pastus</h4>
           <p class="broadcast-hint">Atlasīti {{ selectedIds.size }} e-pasti. Kopē kā tekstu, atdalītu ar atstarpēm.</p>
@@ -117,10 +140,12 @@ import { NewsletterService, NewsletterSignup } from '../../shared/services/newsl
             <button class="btn btn-outline-primary" [disabled]="selectedIds.size === 0" (click)="copySelectedEmails()">
               Kopēt atlasītos e-pastus
             </button>
-            <span *ngIf="copyMsg" class="broadcast-msg" [class.broadcast-error]="copyError">{{ copyMsg }}</span>
+            @if (copyMsg) {
+              <span class="broadcast-msg" [class.broadcast-error]="copyError">{{ copyMsg }}</span>
+            }
           </div>
         </div>
-
+    
         <div class="admin-section broadcast-section mt-4">
           <h4 class="section-heading">Sūtīt e-pastu atlasītajiem</h4>
           <p class="broadcast-hint">Atlasīti {{ selectedIds.size }} e-pasti. Ziņa tiks sūtīta no brivadiena&#64;gmail.com.</p>
@@ -129,19 +154,22 @@ import { NewsletterService, NewsletterSignup } from '../../shared/services/newsl
             rows="6"
             placeholder="Ievadi ziņas tekstu..."
             [(ngModel)]="broadcastMessage"
-            [disabled]="broadcastSending"></textarea>
+          [disabled]="broadcastSending"></textarea>
           <div class="broadcast-actions">
             <button class="btn btn-primary" [disabled]="broadcastSending || selectedIds.size === 0 || !broadcastMessage.trim()" (click)="sendBroadcast()">
               {{ broadcastSending ? 'Sūta...' : 'Sūtīt' }}
             </button>
-            <span *ngIf="broadcastMsg" class="broadcast-msg" [class.broadcast-error]="broadcastError">{{ broadcastMsg }}</span>
+            @if (broadcastMsg) {
+              <span class="broadcast-msg" [class.broadcast-error]="broadcastError">{{ broadcastMsg }}</span>
+            }
           </div>
         </div>
-
+    
       </div>
     </div>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .jaunumi-page { min-height: 100vh; background: #faf5f3; }
 
     .page-header { display: flex; align-items: center; gap: 14px; }

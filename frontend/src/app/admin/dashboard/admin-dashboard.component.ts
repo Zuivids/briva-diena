@@ -1,5 +1,5 @@
-import { Component, OnInit, Inject } from '@angular/core';
-import { CommonModule, DOCUMENT } from '@angular/common';
+import { Component, OnInit, Inject, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AdminStateService } from '../../shared/services/admin-state.service';
@@ -15,18 +15,17 @@ import { Trip } from '../../shared/models/trip.model';
 import { Review } from '../../shared/models/review.model';
 
 @Component({
-  selector: 'app-admin-dashboard',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  template: `
+    selector: 'app-admin-dashboard',
+    imports: [CommonModule, FormsModule, RouterLink],
+    template: `
     <div class="admin-panel">
-
+    
       <div class="container py-4">
-
+    
         <!-- ── Hero / Titulbildes rediģēšana ── -->
         <section class="admin-section">
           <h4 class="section-heading">Titulbildes rediģēšana</h4>
-
+    
           <!-- Image upload row -->
           <div class="hero-row mb-3">
             <img [src]="heroPreview" alt="Hero preview" class="hero-thumb" />
@@ -39,306 +38,337 @@ import { Review } from '../../shared/models/review.model';
                   accept="image/*"
                   class="visually-hidden"
                   (change)="onHeroUpload($event)"
-                />
+                  />
+                </label>
+                <p class="hint mt-2">Ieteicamais izmērs: 1600 × 900 px</p>
+              </div>
+            </div>
+    
+            <!-- Overlay brightness -->
+            <div class="mb-3">
+              <label class="form-label-sm d-block mb-1">
+                Attēla spilgtums: <strong>{{ heroOverlayOpacity > 0 ? '+' : '' }}{{ heroOverlayOpacity }}%</strong>
               </label>
-              <p class="hint mt-2">Ieteicamais izmērs: 1600 × 900 px</p>
-            </div>
-          </div>
-
-          <!-- Overlay brightness -->
-          <div class="mb-3">
-            <label class="form-label-sm d-block mb-1">
-              Attēla spilgtums: <strong>{{ heroOverlayOpacity > 0 ? '+' : '' }}{{ heroOverlayOpacity }}%</strong>
-            </label>
-            <p class="hint mb-1">Negatīvs = tumšāks, pozitīvs = gaišāks</p>
-            <input type="range" class="form-range" min="-100" max="100" step="1"
-              [(ngModel)]="heroOverlayOpacity" name="heroOverlayOpacity" />
-          </div>
-
-          <hr class="my-3" />
-
-          <!-- Hero text settings -->
-          <p class="add-form-label mb-2">Virsraksta teksts</p>
-
-          <div class="mb-2">
-            <label class="form-label-sm d-block mb-1">Teksts</label>
-            <input type="text" class="form-control form-control-sm"
-              [(ngModel)]="heroTextContent" name="heroTextContent"
-              placeholder="Mazas grupas – lieli iespaidi" />
-          </div>
-
-          <div class="row g-2 mb-2">
-            <div class="col-md-5">
-              <label class="form-label-sm d-block mb-1">Fonts</label>
-              <select class="form-select form-select-sm" [(ngModel)]="heroTextFont" name="heroTextFont">
-                <option value="inherit">Noklusētais</option>
-                <option value="Arial, sans-serif">Arial</option>
-                <option value="Georgia, serif">Georgia</option>
-                <option value="'Times New Roman', serif">Times New Roman</option>
-                <option value="Verdana, sans-serif">Verdana</option>
-                <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
-                <option *ngFor="let opt of googleFontOptions" [value]="opt.value">{{ opt.label }}</option>
-              </select>
-            </div>
-            <div class="col-md-4">
-              <label class="form-label-sm d-block mb-1">Teksta novietojums</label>
-              <select class="form-select form-select-sm" [(ngModel)]="heroTextPosition" name="heroTextPosition">
-                <option value="left">Kreisi</option>
-                <option value="center">Centrā</option>
-                <option value="right">Labajā pusē</option>
-              </select>
-            </div>
-            <div class="col-md-2">
-              <label class="form-label-sm d-block mb-1">Izmērs (px)</label>
-              <input type="number" class="form-control form-control-sm"
-                [(ngModel)]="heroTextSize" name="heroTextSize" min="8" max="120" />
-            </div>
-            <div class="col-md-1 d-flex align-items-end pb-1">
-              <div class="form-check">
-                <input type="checkbox" class="form-check-input" id="heroTextBold"
-                  [(ngModel)]="heroTextBold" name="heroTextBold" />
-                <label class="form-check-label" for="heroTextBold">Treknraksts</label>
+              <p class="hint mb-1">Negatīvs = tumšāks, pozitīvs = gaišāks</p>
+              <input type="range" class="form-range" min="-100" max="100" step="1"
+                [(ngModel)]="heroOverlayOpacity" name="heroOverlayOpacity" />
               </div>
-            </div>
-          </div>
-
-          <!-- Google Fonts -->
-          <div class="mb-3">
-            <label class="form-label-sm d-block mb-1">Pievienot Google fontu</label>
-            <div class="d-flex gap-2">
-              <input type="text" class="form-control form-control-sm"
-                [(ngModel)]="newGoogleFont" name="newGoogleFont"
-                placeholder="piem., Playfair Display"
-                (keydown.enter)="addGoogleFont()" />
-              <button class="btn btn-outline-primary btn-sm flex-shrink-0" (click)="addGoogleFont()">Pievienot</button>
-            </div>
-            <div class="d-flex flex-wrap gap-1 mt-2" *ngIf="googleFontsList.length > 0">
-              <span *ngFor="let f of googleFontsList" class="google-font-chip">
-                {{ f }}
-                <button (click)="removeGoogleFont(f)" class="google-font-chip-remove">&times;</button>
-              </span>
-            </div>
-          </div>
-
-          <div class="d-flex align-items-center gap-2">
-            <button class="btn btn-primary btn-sm" (click)="saveHeroSettings()">Saglabāt</button>
-            <span *ngIf="heroSettingsSaved" class="text-success small">Saglabāts!</span>
-          </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <!-- ── About ── -->
-        <section class="admin-section">
-          <h4 class="section-heading">Kas ir Brīva diena?</h4>
-          <textarea [(ngModel)]="aboutText" name="aboutText"
-            class="form-control" rows="5"></textarea>
-          <div class="mt-2 d-flex align-items-center gap-2">
-            <button class="btn btn-primary btn-sm" (click)="saveAbout()">Saglabāt</button>
-            <span *ngIf="aboutSaved" class="text-success small">Saglabāts!</span>
-          </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <!-- ── About Page ── -->
-        <section class="admin-section">
-          <h4 class="section-heading">Par mums lapa</h4>
-
-          <!-- Row 1 -->
-          <div class="about-admin-row mb-4">
-            <h6 class="about-row-label">1. rinda <span class="text-muted small">(teksts kreisi, attēls labajā)</span></h6>
-            <div class="about-admin-pair">
-              <div class="about-admin-text">
-                <textarea [(ngModel)]="aboutSections[0]" name="aboutSection0" class="form-control" rows="5"></textarea>
-              </div>
-              <div class="about-admin-img">
-                <ng-container *ngIf="aboutPageImages[0]; else noImg0">
-                  <div class="about-img-preview-wrap">
-                    <img [src]="aboutPageImages[0]" alt="Attēls 1" class="about-img-preview" />
-                    <button class="image-delete-btn" (click)="removeAboutPageSideImage(0)" title="Dzēst">&times;</button>
-                  </div>
-                  <label class="btn btn-outline-primary btn-sm mt-1 upload-btn" for="aboutSideImg0">
-                    Mainīt
-                    <input id="aboutSideImg0" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 0)" />
-                  </label>
-                </ng-container>
-                <ng-template #noImg0>
-                  <label class="image-upload-btn flex-column gap-1" for="aboutSideImg0">
-                    <span style="font-size:1.4rem;line-height:1">+</span>
-                    <span>Foto 1</span>
-                    <input id="aboutSideImg0" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 0)" />
-                  </label>
-                </ng-template>
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 2 (reversed) -->
-          <div class="about-admin-row mb-4">
-            <h6 class="about-row-label">2. rinda <span class="text-muted small">(attēls kreisi, teksts labajā)</span></h6>
-            <div class="about-admin-pair reversed">
-              <div class="about-admin-text">
-                <textarea [(ngModel)]="aboutSections[1]" name="aboutSection1" class="form-control" rows="5"></textarea>
-              </div>
-              <div class="about-admin-img">
-                <ng-container *ngIf="aboutPageImages[1]; else noImg1">
-                  <div class="about-img-preview-wrap">
-                    <img [src]="aboutPageImages[1]" alt="Attēls 2" class="about-img-preview" />
-                    <button class="image-delete-btn" (click)="removeAboutPageSideImage(1)" title="Dzēst">&times;</button>
-                  </div>
-                  <label class="btn btn-outline-primary btn-sm mt-1 upload-btn" for="aboutSideImg1">
-                    Mainīt
-                    <input id="aboutSideImg1" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 1)" />
-                  </label>
-                </ng-container>
-                <ng-template #noImg1>
-                  <label class="image-upload-btn flex-column gap-1" for="aboutSideImg1">
-                    <span style="font-size:1.4rem;line-height:1">+</span>
-                    <span>Foto 2</span>
-                    <input id="aboutSideImg1" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 1)" />
-                  </label>
-                </ng-template>
-              </div>
-            </div>
-          </div>
-
-          <!-- Row 3 -->
-          <div class="about-admin-row mb-4">
-            <h6 class="about-row-label">3. rinda <span class="text-muted small">(teksts kreisi, attēls labajā)</span></h6>
-            <div class="about-admin-pair">
-              <div class="about-admin-text">
-                <textarea [(ngModel)]="aboutSections[2]" name="aboutSection2" class="form-control" rows="5"></textarea>
-              </div>
-              <div class="about-admin-img">
-                <ng-container *ngIf="aboutPageImages[2]; else noImg2">
-                  <div class="about-img-preview-wrap">
-                    <img [src]="aboutPageImages[2]" alt="Attēls 3" class="about-img-preview" />
-                    <button class="image-delete-btn" (click)="removeAboutPageSideImage(2)" title="Dzēst">&times;</button>
-                  </div>
-                  <label class="btn btn-outline-primary btn-sm mt-1 upload-btn" for="aboutSideImg2">
-                    Mainīt
-                    <input id="aboutSideImg2" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 2)" />
-                  </label>
-                </ng-container>
-                <ng-template #noImg2>
-                  <label class="image-upload-btn flex-column gap-1" for="aboutSideImg2">
-                    <span style="font-size:1.4rem;line-height:1">+</span>
-                    <span>Foto 3</span>
-                    <input id="aboutSideImg2" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 2)" />
-                  </label>
-                </ng-template>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-1 d-flex align-items-center gap-2">
-            <button class="btn btn-primary btn-sm" (click)="saveAboutPage()">Saglabāt</button>
-            <span *ngIf="aboutPageSaved" class="text-success small">Saglabāts!</span>
-            <span *ngIf="aboutImageError" class="text-danger small">{{ aboutImageError }}</span>
-          </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <!-- ── FAQ Page ── -->
-        <section class="admin-section">
-          <h4 class="section-heading">BUJ lapa</h4>
-
-          <div class="items-list mb-3">
-            <div *ngFor="let item of faqItems" class="list-item faq-list-item">
-              <div class="list-item-info faq-item-info">
-                <strong>{{ item.question }}</strong>
-                <span class="text-muted small d-block">{{ item.answer.length > 100 ? (item.answer | slice:0:100) + '...' : item.answer }}</span>
-              </div>
-              <div class="d-flex gap-2 flex-shrink-0">
-                <button class="btn btn-sm btn-outline-primary" (click)="toggleFaqEdit(item)">
-                  {{ editingFaqId === item.id ? 'Atcelt' : 'Rediģēt' }}
-                </button>
-                <button class="btn btn-sm btn-outline-danger" (click)="removeFaqItem(item.id)">Dzēst</button>
-              </div>
-
-              <div *ngIf="editingFaqId === item.id" class="edit-panel w-100">
-                <p class="edit-panel-title">Rediģēt jautājumu</p>
-                <div class="row g-2">
-                  <div class="col-12">
-                    <input type="text" [(ngModel)]="faqEditForm.question" name="faqEditQ"
-                      class="form-control form-control-sm" placeholder="Jautājums" />
-                  </div>
-                  <div class="col-12">
-                    <textarea [(ngModel)]="faqEditForm.answer" name="faqEditA"
-                      class="form-control form-control-sm" rows="3" placeholder="Atbilde"></textarea>
-                  </div>
-                  <div class="col-12 d-flex align-items-center gap-2">
-                    <button class="btn btn-primary btn-sm" (click)="saveFaqEdit()">Saglabāt</button>
-                    <button class="btn btn-secondary btn-sm" (click)="editingFaqId = null">Atcelt</button>
-                    <span *ngIf="faqEditError" class="text-danger small">{{ faqEditError }}</span>
-                  </div>
+    
+              <hr class="my-3" />
+    
+              <!-- Hero text settings -->
+              <p class="add-form-label mb-2">Virsraksta teksts</p>
+    
+              <div class="mb-2">
+                <label class="form-label-sm d-block mb-1">Teksts</label>
+                <input type="text" class="form-control form-control-sm"
+                  [(ngModel)]="heroTextContent" name="heroTextContent"
+                  placeholder="Mazas grupas – lieli iespaidi" />
                 </div>
-              </div>
-            </div>
-            <p *ngIf="faqItems.length === 0" class="text-muted small mb-0 p-3">Nav pievienotu jautājumu.</p>
-          </div>
-
-          <div class="add-form">
-            <p class="add-form-label">Pievienot jautājumu</p>
-            <div class="row g-2">
-              <div class="col-12">
-                <input type="text" [(ngModel)]="newFaqQuestion" name="faqQ"
-                  class="form-control form-control-sm" placeholder="Jautājums" />
-              </div>
-              <div class="col-12">
-                <textarea [(ngModel)]="newFaqAnswer" name="faqA"
-                  class="form-control form-control-sm" rows="3"
-                  placeholder="Atbilde"></textarea>
-              </div>
-              <div class="col-12 d-flex align-items-center gap-2">
-                <button class="btn btn-primary btn-sm" (click)="addFaqItem()">Pievienot</button>
-                <span *ngIf="faqError" class="text-danger small">{{ faqError }}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <hr class="section-divider" />
-
-        <!-- ── Instagram ── -->
-        <section class="admin-section">
-          <h4 class="section-heading">Instagram ieraksti <span class="section-url">/</span></h4>
-          <p class="hint mb-3">Max 5 ieraksti.</p>
-
-          <div class="items-list mb-3">
-            <div *ngFor="let post of instagramPosts" class="list-item">
-              <div class="list-item-info">
-                <a [href]="post.url" target="_blank" rel="noopener noreferrer" class="text-primary small">{{ post.url }}</a>
-              </div>
-              <button class="btn btn-sm btn-outline-danger flex-shrink-0" (click)="removeInstagramPost(post.id)">Dzēst</button>
-            </div>
-            <p *ngIf="instagramPosts.length === 0" class="text-muted small mb-0 p-3">Nav pievienotu ierakstu.</p>
-          </div>
-
-          <div *ngIf="instagramPosts.length < 5" class="add-form">
-            <div class="row g-2">
-              <div class="col">
-                <input type="url" [(ngModel)]="newInstagramUrl" name="igUrl"
-                  class="form-control form-control-sm"
-                  placeholder="https://www.instagram.com/p/XXXXX/" />
-              </div>
-              <div class="col-auto">
-                <button class="btn btn-primary btn-sm" (click)="addInstagramPost()">Pievienot</button>
-              </div>
-            </div>
-            <span *ngIf="instagramError" class="text-danger small d-block mt-1">{{ instagramError }}</span>
-          </div>
-          <p *ngIf="instagramPosts.length >= 5" class="hint mt-2">Sasniegts maksimālais skaits (5).</p>
-        </section>
-
-        <hr class="section-divider" />
-
-      </div>
-    </div>
-  `,
-  styles: [`
+    
+                <div class="row g-2 mb-2">
+                  <div class="col-md-5">
+                    <label class="form-label-sm d-block mb-1">Fonts</label>
+                    <select class="form-select form-select-sm" [(ngModel)]="heroTextFont" name="heroTextFont">
+                      <option value="inherit">Noklusētais</option>
+                      <option value="Arial, sans-serif">Arial</option>
+                      <option value="Georgia, serif">Georgia</option>
+                      <option value="'Times New Roman', serif">Times New Roman</option>
+                      <option value="Verdana, sans-serif">Verdana</option>
+                      <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                      @for (opt of googleFontOptions; track opt) {
+                        <option [value]="opt.value">{{ opt.label }}</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label-sm d-block mb-1">Teksta novietojums</label>
+                    <select class="form-select form-select-sm" [(ngModel)]="heroTextPosition" name="heroTextPosition">
+                      <option value="left">Kreisi</option>
+                      <option value="center">Centrā</option>
+                      <option value="right">Labajā pusē</option>
+                    </select>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label-sm d-block mb-1">Izmērs (px)</label>
+                    <input type="number" class="form-control form-control-sm"
+                      [(ngModel)]="heroTextSize" name="heroTextSize" min="8" max="120" />
+                    </div>
+                    <div class="col-md-1 d-flex align-items-end pb-1">
+                      <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="heroTextBold"
+                          [(ngModel)]="heroTextBold" name="heroTextBold" />
+                          <label class="form-check-label" for="heroTextBold">Treknraksts</label>
+                        </div>
+                      </div>
+                    </div>
+    
+                    <!-- Google Fonts -->
+                    <div class="mb-3">
+                      <label class="form-label-sm d-block mb-1">Pievienot Google fontu</label>
+                      <div class="d-flex gap-2">
+                        <input type="text" class="form-control form-control-sm"
+                          [(ngModel)]="newGoogleFont" name="newGoogleFont"
+                          placeholder="piem., Playfair Display"
+                          (keydown.enter)="addGoogleFont()" />
+                          <button class="btn btn-outline-primary btn-sm flex-shrink-0" (click)="addGoogleFont()">Pievienot</button>
+                        </div>
+                        @if (googleFontsList.length > 0) {
+                          <div class="d-flex flex-wrap gap-1 mt-2">
+                            @for (f of googleFontsList; track f) {
+                              <span class="google-font-chip">
+                                {{ f }}
+                                <button (click)="removeGoogleFont(f)" class="google-font-chip-remove">&times;</button>
+                              </span>
+                            }
+                          </div>
+                        }
+                      </div>
+    
+                      <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-primary btn-sm" (click)="saveHeroSettings()">Saglabāt</button>
+                        @if (heroSettingsSaved) {
+                          <span class="text-success small">Saglabāts!</span>
+                        }
+                      </div>
+                    </section>
+    
+                    <hr class="section-divider" />
+    
+                    <!-- ── About ── -->
+                    <section class="admin-section">
+                      <h4 class="section-heading">Kas ir Brīva diena?</h4>
+                      <textarea [(ngModel)]="aboutText" name="aboutText"
+                      class="form-control" rows="5"></textarea>
+                      <div class="mt-2 d-flex align-items-center gap-2">
+                        <button class="btn btn-primary btn-sm" (click)="saveAbout()">Saglabāt</button>
+                        @if (aboutSaved) {
+                          <span class="text-success small">Saglabāts!</span>
+                        }
+                      </div>
+                    </section>
+    
+                    <hr class="section-divider" />
+    
+                    <!-- ── About Page ── -->
+                    <section class="admin-section">
+                      <h4 class="section-heading">Par mums lapa</h4>
+    
+                      <!-- Row 1 -->
+                      <div class="about-admin-row mb-4">
+                        <h6 class="about-row-label">1. rinda <span class="text-muted small">(teksts kreisi, attēls labajā)</span></h6>
+                        <div class="about-admin-pair">
+                          <div class="about-admin-text">
+                            <textarea [(ngModel)]="aboutSections[0]" name="aboutSection0" class="form-control" rows="5"></textarea>
+                          </div>
+                          <div class="about-admin-img">
+                            @if (aboutPageImages[0]) {
+                              <div class="about-img-preview-wrap">
+                                <img [src]="aboutPageImages[0]" alt="Attēls 1" class="about-img-preview" />
+                                <button class="image-delete-btn" (click)="removeAboutPageSideImage(0)" title="Dzēst">&times;</button>
+                              </div>
+                              <label class="btn btn-outline-primary btn-sm mt-1 upload-btn" for="aboutSideImg0">
+                                Mainīt
+                                <input id="aboutSideImg0" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 0)" />
+                              </label>
+                            } @else {
+                              <label class="image-upload-btn flex-column gap-1" for="aboutSideImg0">
+                                <span style="font-size:1.4rem;line-height:1">+</span>
+                                <span>Foto 1</span>
+                                <input id="aboutSideImg0" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 0)" />
+                              </label>
+                            }
+                          </div>
+                        </div>
+                      </div>
+    
+                      <!-- Row 2 (reversed) -->
+                      <div class="about-admin-row mb-4">
+                        <h6 class="about-row-label">2. rinda <span class="text-muted small">(attēls kreisi, teksts labajā)</span></h6>
+                        <div class="about-admin-pair reversed">
+                          <div class="about-admin-text">
+                            <textarea [(ngModel)]="aboutSections[1]" name="aboutSection1" class="form-control" rows="5"></textarea>
+                          </div>
+                          <div class="about-admin-img">
+                            @if (aboutPageImages[1]) {
+                              <div class="about-img-preview-wrap">
+                                <img [src]="aboutPageImages[1]" alt="Attēls 2" class="about-img-preview" />
+                                <button class="image-delete-btn" (click)="removeAboutPageSideImage(1)" title="Dzēst">&times;</button>
+                              </div>
+                              <label class="btn btn-outline-primary btn-sm mt-1 upload-btn" for="aboutSideImg1">
+                                Mainīt
+                                <input id="aboutSideImg1" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 1)" />
+                              </label>
+                            } @else {
+                              <label class="image-upload-btn flex-column gap-1" for="aboutSideImg1">
+                                <span style="font-size:1.4rem;line-height:1">+</span>
+                                <span>Foto 2</span>
+                                <input id="aboutSideImg1" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 1)" />
+                              </label>
+                            }
+                          </div>
+                        </div>
+                      </div>
+    
+                      <!-- Row 3 -->
+                      <div class="about-admin-row mb-4">
+                        <h6 class="about-row-label">3. rinda <span class="text-muted small">(teksts kreisi, attēls labajā)</span></h6>
+                        <div class="about-admin-pair">
+                          <div class="about-admin-text">
+                            <textarea [(ngModel)]="aboutSections[2]" name="aboutSection2" class="form-control" rows="5"></textarea>
+                          </div>
+                          <div class="about-admin-img">
+                            @if (aboutPageImages[2]) {
+                              <div class="about-img-preview-wrap">
+                                <img [src]="aboutPageImages[2]" alt="Attēls 3" class="about-img-preview" />
+                                <button class="image-delete-btn" (click)="removeAboutPageSideImage(2)" title="Dzēst">&times;</button>
+                              </div>
+                              <label class="btn btn-outline-primary btn-sm mt-1 upload-btn" for="aboutSideImg2">
+                                Mainīt
+                                <input id="aboutSideImg2" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 2)" />
+                              </label>
+                            } @else {
+                              <label class="image-upload-btn flex-column gap-1" for="aboutSideImg2">
+                                <span style="font-size:1.4rem;line-height:1">+</span>
+                                <span>Foto 3</span>
+                                <input id="aboutSideImg2" type="file" accept="image/*" class="visually-hidden" (change)="onAboutPageSideImageUpload($event, 2)" />
+                              </label>
+                            }
+                          </div>
+                        </div>
+                      </div>
+    
+                      <div class="mt-1 d-flex align-items-center gap-2">
+                        <button class="btn btn-primary btn-sm" (click)="saveAboutPage()">Saglabāt</button>
+                        @if (aboutPageSaved) {
+                          <span class="text-success small">Saglabāts!</span>
+                        }
+                        @if (aboutImageError) {
+                          <span class="text-danger small">{{ aboutImageError }}</span>
+                        }
+                      </div>
+                    </section>
+    
+                    <hr class="section-divider" />
+    
+                    <!-- ── FAQ Page ── -->
+                    <section class="admin-section">
+                      <h4 class="section-heading">BUJ lapa</h4>
+    
+                      <div class="items-list mb-3">
+                        @for (item of faqItems; track item) {
+                          <div class="list-item faq-list-item">
+                            <div class="list-item-info faq-item-info">
+                              <strong>{{ item.question }}</strong>
+                              <span class="text-muted small d-block">{{ item.answer.length > 100 ? (item.answer | slice:0:100) + '...' : item.answer }}</span>
+                            </div>
+                            <div class="d-flex gap-2 flex-shrink-0">
+                              <button class="btn btn-sm btn-outline-primary" (click)="toggleFaqEdit(item)">
+                                {{ editingFaqId === item.id ? 'Atcelt' : 'Rediģēt' }}
+                              </button>
+                              <button class="btn btn-sm btn-outline-danger" (click)="removeFaqItem(item.id)">Dzēst</button>
+                            </div>
+                            @if (editingFaqId === item.id) {
+                              <div class="edit-panel w-100">
+                                <p class="edit-panel-title">Rediģēt jautājumu</p>
+                                <div class="row g-2">
+                                  <div class="col-12">
+                                    <input type="text" [(ngModel)]="faqEditForm.question" name="faqEditQ"
+                                      class="form-control form-control-sm" placeholder="Jautājums" />
+                                    </div>
+                                    <div class="col-12">
+                                      <textarea [(ngModel)]="faqEditForm.answer" name="faqEditA"
+                                      class="form-control form-control-sm" rows="3" placeholder="Atbilde"></textarea>
+                                    </div>
+                                    <div class="col-12 d-flex align-items-center gap-2">
+                                      <button class="btn btn-primary btn-sm" (click)="saveFaqEdit()">Saglabāt</button>
+                                      <button class="btn btn-secondary btn-sm" (click)="editingFaqId = null">Atcelt</button>
+                                      @if (faqEditError) {
+                                        <span class="text-danger small">{{ faqEditError }}</span>
+                                      }
+                                    </div>
+                                  </div>
+                                </div>
+                              }
+                            </div>
+                          }
+                          @if (faqItems.length === 0) {
+                            <p class="text-muted small mb-0 p-3">Nav pievienotu jautājumu.</p>
+                          }
+                        </div>
+    
+                        <div class="add-form">
+                          <p class="add-form-label">Pievienot jautājumu</p>
+                          <div class="row g-2">
+                            <div class="col-12">
+                              <input type="text" [(ngModel)]="newFaqQuestion" name="faqQ"
+                                class="form-control form-control-sm" placeholder="Jautājums" />
+                              </div>
+                              <div class="col-12">
+                                <textarea [(ngModel)]="newFaqAnswer" name="faqA"
+                                  class="form-control form-control-sm" rows="3"
+                                placeholder="Atbilde"></textarea>
+                              </div>
+                              <div class="col-12 d-flex align-items-center gap-2">
+                                <button class="btn btn-primary btn-sm" (click)="addFaqItem()">Pievienot</button>
+                                @if (faqError) {
+                                  <span class="text-danger small">{{ faqError }}</span>
+                                }
+                              </div>
+                            </div>
+                          </div>
+                        </section>
+    
+                        <hr class="section-divider" />
+    
+                        <!-- ── Instagram ── -->
+                        <section class="admin-section">
+                          <h4 class="section-heading">Instagram ieraksti <span class="section-url">/</span></h4>
+                          <p class="hint mb-3">Max 5 ieraksti.</p>
+    
+                          <div class="items-list mb-3">
+                            @for (post of instagramPosts; track post) {
+                              <div class="list-item">
+                                <div class="list-item-info">
+                                  <a [href]="post.url" target="_blank" rel="noopener noreferrer" class="text-primary small">{{ post.url }}</a>
+                                </div>
+                                <button class="btn btn-sm btn-outline-danger flex-shrink-0" (click)="removeInstagramPost(post.id)">Dzēst</button>
+                              </div>
+                            }
+                            @if (instagramPosts.length === 0) {
+                              <p class="text-muted small mb-0 p-3">Nav pievienotu ierakstu.</p>
+                            }
+                          </div>
+    
+                          @if (instagramPosts.length < 5) {
+                            <div class="add-form">
+                              <div class="row g-2">
+                                <div class="col">
+                                  <input type="url" [(ngModel)]="newInstagramUrl" name="igUrl"
+                                    class="form-control form-control-sm"
+                                    placeholder="https://www.instagram.com/p/XXXXX/" />
+                                  </div>
+                                  <div class="col-auto">
+                                    <button class="btn btn-primary btn-sm" (click)="addInstagramPost()">Pievienot</button>
+                                  </div>
+                                </div>
+                                @if (instagramError) {
+                                  <span class="text-danger small d-block mt-1">{{ instagramError }}</span>
+                                }
+                              </div>
+                            }
+                            @if (instagramPosts.length >= 5) {
+                              <p class="hint mt-2">Sasniegts maksimālais skaits (5).</p>
+                            }
+                          </section>
+    
+                          <hr class="section-divider" />
+    
+                        </div>
+                      </div>
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .admin-panel {
       min-height: 100vh;
       background: #faf5f3;

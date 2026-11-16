@@ -1,38 +1,44 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { NewsletterSignupModalComponent } from '../../shared/components/newsletter-signup-modal/newsletter-signup-modal.component';
 import { FutureTripTopicService, FutureTripTopic } from '../../shared/services/future-trip-topic.service';
 import { FutureTripsCardService } from '../../shared/services/future-trips-card.service';
 import { splitLines, trackByIndex } from '../../shared/utils/text-lines.util';
 
 @Component({
-  selector: 'app-jaunumi-par-celojumiem',
-  standalone: true,
-  imports: [CommonModule, NewsletterSignupModalComponent],
-  template: `
+    selector: 'app-jaunumi-par-celojumiem',
+    imports: [NewsletterSignupModalComponent],
+    template: `
     <div class="topics-page">
       <div class="container py-5">
         <h1 class="page-title mb-3">JAUNIE CEĻOJUMI 2027</h1>
         <div class="page-intro mb-5">
-          <p *ngFor="let line of splitLines(introText); trackBy: trackByIndex">{{ line || ' ' }}</p>
+          @for (line of splitLines(introText); track $index) {
+            <p>{{ line || ' ' }}</p>
+          }
         </div>
-
+    
         <div class="row g-4 topics-row">
-          <div *ngFor="let topic of topics" class="col-md-4">
-            <div class="topic-card">
-              <img *ngIf="topic.imagePath" [src]="'/images/' + topic.imagePath" class="topic-image" alt="{{ topic.title }}" />
-              <h2 class="topic-title">{{ topic.title }}</h2>
-              <p class="topic-desc">{{ topic.description }}</p>
-              <button class="btn-register-sm" (click)="openModal(topic.title)">Pieteikties</button>
+          @for (topic of topics; track topic) {
+            <div class="col-md-4">
+              <div class="topic-card">
+                @if (topic.imagePath) {
+                  <img [src]="'/images/' + topic.imagePath" class="topic-image" alt="{{ topic.title }}" />
+                }
+                <h2 class="topic-title">{{ topic.title }}</h2>
+                <p class="topic-desc">{{ topic.description }}</p>
+                <button class="btn-register-sm" (click)="openModal(topic.title)">Pieteikties</button>
+              </div>
             </div>
-          </div>
+          }
         </div>
       </div>
     </div>
-
+    
     <app-newsletter-signup-modal [open]="modalOpen" [preselectedTopic]="modalTopic" (closed)="modalOpen = false"></app-newsletter-signup-modal>
-  `,
-  styles: [`
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .topics-page { min-height: 100vh; padding-top: 90px; background: #faf5f3; }
     .page-title { color: #5C4033; text-align: center; font-weight: 700; }
     .page-intro { color: #555; text-align: left; max-width: 720px; margin: 0 auto; line-height: 1.6; }

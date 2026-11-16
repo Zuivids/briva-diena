@@ -1,5 +1,5 @@
-import { Component, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { NewsletterService } from '../../services/newsletter.service';
 import { FutureTripTopicService, FutureTripTopic } from '../../services/future-trip-topic.service';
@@ -7,55 +7,63 @@ import { FutureTripTopicService, FutureTripTopic } from '../../services/future-t
 const ALL_TOPICS = 'Visi';
 
 @Component({
-  selector: 'app-newsletter-signup-modal',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  template: `
-    <div *ngIf="open" class="modal-backdrop" (click)="close()">
-      <div class="modal-box" (click)="$event.stopPropagation()">
-        <ng-container *ngIf="!success">
-          <h3 class="modal-title">Uzzini par jaunākajiem ceļojumiem</h3>
-          <p class="modal-body">Atstāj savu e-pastu un izvēlies tēmu, par kuru vēlies uzzināt jaunumus.</p>
-          <label class="field-label">Tēma</label>
-          <div class="select-wrap" [class.open]="dropdownOpen">
-            <button type="button" class="topic-select-btn" [disabled]="submitting" (click)="toggleDropdown($event)">
-              <span>{{ selectedTopic }}</span>
-              <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"/>
-              </svg>
-            </button>
-            <ul class="topic-options" *ngIf="dropdownOpen">
-              <li [class.selected]="selectedTopic === allTopicsValue" (click)="selectTopic(allTopicsValue)">Visi</li>
-              <li *ngFor="let topic of topics" [class.selected]="selectedTopic === topic.title" (click)="selectTopic(topic.title)">{{ topic.title }}</li>
-            </ul>
+    selector: 'app-newsletter-signup-modal',
+    imports: [FormsModule],
+    template: `
+    @if (open) {
+      <div class="modal-backdrop" (click)="close()">
+        <div class="modal-box" (click)="$event.stopPropagation()">
+          @if (!success) {
+            <h3 class="modal-title">Uzzini par jaunākajiem ceļojumiem</h3>
+            <p class="modal-body">Atstāj savu e-pastu un izvēlies tēmu, par kuru vēlies uzzināt jaunumus.</p>
+            <label class="field-label">Tēma</label>
+            <div class="select-wrap" [class.open]="dropdownOpen">
+              <button type="button" class="topic-select-btn" [disabled]="submitting" (click)="toggleDropdown($event)">
+                <span>{{ selectedTopic }}</span>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+              @if (dropdownOpen) {
+                <ul class="topic-options">
+                  <li [class.selected]="selectedTopic === allTopicsValue" (click)="selectTopic(allTopicsValue)">Visi</li>
+                  @for (topic of topics; track topic) {
+                    <li [class.selected]="selectedTopic === topic.title" (click)="selectTopic(topic.title)">{{ topic.title }}</li>
+                  }
+                </ul>
+              }
+            </div>
+            <label class="field-label">E-pasts</label>
+            <input
+              type="email"
+              class="email-input"
+              placeholder="tavs@epasts.lv"
+              [(ngModel)]="email"
+              (keydown.enter)="submit()"
+              [disabled]="submitting" />
+              @if (error) {
+                <p class="error-text">{{ error }}</p>
+              }
+              <div class="modal-actions">
+                <button class="modal-btn-cancel" (click)="close()" [disabled]="submitting">Atcelt</button>
+                <button class="modal-btn-confirm" (click)="submit()" [disabled]="submitting">
+                  {{ submitting ? 'Sūta...' : 'Pieteikties' }}
+                </button>
+              </div>
+            }
+            @if (success) {
+              <h3 class="modal-title">Paldies!</h3>
+              <p class="modal-body">Tu esi pieteicies jaunumiem par 2027. gada ceļojumiem.</p>
+              <div class="modal-actions">
+                <button class="modal-btn-confirm" (click)="close()">Aizvērt</button>
+              </div>
+            }
           </div>
-          <label class="field-label">E-pasts</label>
-          <input
-            type="email"
-            class="email-input"
-            placeholder="tavs@epasts.lv"
-            [(ngModel)]="email"
-            (keydown.enter)="submit()"
-            [disabled]="submitting" />
-          <p *ngIf="error" class="error-text">{{ error }}</p>
-          <div class="modal-actions">
-            <button class="modal-btn-cancel" (click)="close()" [disabled]="submitting">Atcelt</button>
-            <button class="modal-btn-confirm" (click)="submit()" [disabled]="submitting">
-              {{ submitting ? 'Sūta...' : 'Pieteikties' }}
-            </button>
-          </div>
-        </ng-container>
-        <ng-container *ngIf="success">
-          <h3 class="modal-title">Paldies!</h3>
-          <p class="modal-body">Tu esi pieteicies jaunumiem par 2027. gada ceļojumiem.</p>
-          <div class="modal-actions">
-            <button class="modal-btn-confirm" (click)="close()">Aizvērt</button>
-          </div>
-        </ng-container>
-      </div>
-    </div>
-  `,
-  styles: [`
+        </div>
+      }
+    `,
+    changeDetection: ChangeDetectionStrategy.Eager,
+    styles: [`
     .modal-backdrop {
       position: fixed;
       inset: 0;

@@ -12,12 +12,20 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.CacheControlHeadersWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -30,27 +38,38 @@ public class SecurityConfig {
     @Autowired
     private RateLimitFilter rateLimitFilter;
 
+    /** Public read endpoints (trips browsing and page content). */
+    private static final String[] PUBLIC_GET_PATHS = {
+            "/api/trips/**", "/api/landing-page", "/api/trips-count", "/api/about-images/**",
+            "/api/hero-image", "/api/faq", "/api/instagram-posts/**", "/api/site-content/**",
+            "/api/future-trips-card", "/api/future-trip-topics/**", "/api/google-reviews",
+            "/api/google-reviews/display"};
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+        RequestMatcher publicReads = new OrRequestMatcher(Arrays.stream(PUBLIC_GET_PATHS)
+                .map(path -> (RequestMatcher) paths.matcher(HttpMethod.GET, path))
+                .toList());
+
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Public reads must not say no-store/no-cache/private: Angular's SSR transfer cache skips
+                // such responses, and the browser would then fetch everything again during hydration
+                // (see frontend server-api.backend.ts). "max-age=0, must-revalidate" still means a browser
+                // re-checks every time. Every other response keeps Spring's default no-store headers.
+                .headers(headers -> headers
+                        .cacheControl(cache -> cache.disable())
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                new NegatedRequestMatcher(publicReads), new CacheControlHeadersWriter()))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                                publicReads, new StaticHeadersWriter("Cache-Control", "max-age=0, must-revalidate"))))
                 .authorizeHttpRequests(auth -> auth
                         // Public auth endpoints
                         .requestMatchers(HttpMethod.POST, "/api/admin/login", "/api/admin/login/verify-mfa").permitAll()
-                        // Public read endpoints (trips browsing)
-                        .requestMatchers(HttpMethod.GET, "/api/trips/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/landing-page").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/trips-count").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/about-images/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/hero-image").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/faq").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/instagram-posts/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/site-content/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/future-trips-card").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/future-trip-topics/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/google-reviews").permitAll()
+                        .requestMatchers(publicReads).permitAll()
                         // Customers submitting their own registration — public
                         .requestMatchers(HttpMethod.POST, "/api/registrations").permitAll()
                         // Contact form — public

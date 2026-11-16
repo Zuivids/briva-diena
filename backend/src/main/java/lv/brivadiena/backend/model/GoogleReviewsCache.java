@@ -24,6 +24,10 @@ public class GoogleReviewsCache {
     @Column(name = "place_url", length = 1024)
     private String placeUrl;
 
+    /** Opens Google's "write a review" window for the business. */
+    @Column(name = "write_review_url", length = 1024)
+    private String writeReviewUrl;
+
     @Column(name = "last_fetched_at")
     private LocalDateTime lastFetchedAt;
 
@@ -56,6 +60,14 @@ public class GoogleReviewsCache {
 
     public void setReviewsJson(String reviewsJson) {
         this.reviewsJson = reviewsJson;
+    }
+
+    public String getWriteReviewUrl() {
+        return writeReviewUrl;
+    }
+
+    public void setWriteReviewUrl(String writeReviewUrl) {
+        this.writeReviewUrl = writeReviewUrl;
     }
 
     public String getPlaceUrl() {
