@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -14,9 +15,21 @@ import java.util.Date;
 @Component
 public class JwtUtil {
 
-    // Must be at least 32 characters (256 bits) for HS256
-    @Value("${app.jwt-secret:your-local-dev-secret-key-change-in-production-min32chars}")
+    /** The old built-in default. It is public in Git history, so it is refused. */
+    private static final String PUBLIC_OLD_DEFAULT = "your-local-dev-secret-key-change-in-production-min32chars";
+
+    // Required: at least 32 characters (256 bits) for HS256. Anyone who knows it can sign admin tokens.
+    @Value("${app.jwt-secret:}")
     private String jwtSecret;
+
+    @PostConstruct
+    void checkSecret() {
+        if (jwtSecret == null || jwtSecret.length() < 32 || jwtSecret.equals(PUBLIC_OLD_DEFAULT)) {
+            throw new IllegalStateException(
+                    "app.jwt-secret (APP_JWT_SECRET) must be set to a random value of at least 32 characters, "
+                            + "e.g. openssl rand -base64 48");
+        }
+    }
 
     private static final long ACCESS_TOKEN_EXPIRY_MS = 8L * 60 * 60 * 1000; // 8 hours
     private static final long PRE_AUTH_TOKEN_EXPIRY_MS = 5L * 60 * 1000; // 5 minutes

@@ -40,8 +40,23 @@ public class EncryptedStringConverter implements AttributeConverter<String, Stri
     // Static so Hibernate-instantiated converters share the same key
     private static byte[] AES_KEY;
 
-    @Value("${app.encryption-key:local-dev-encryption-key-change-in-prod}")
+    /** The old built-in default. It is public in Git history. */
+    private static final String PUBLIC_OLD_DEFAULT = "local-dev-encryption-key-change-in-prod";
+
+    @Value("${app.encryption-key:}")
     public void setEncryptionKey(String rawKey) {
+        if (rawKey == null || rawKey.isBlank()) {
+            throw new IllegalStateException(
+                    "app.encryption-key (APP_ENCRYPTION_KEY) must be set; it encrypts customer data in the database");
+        }
+        if (rawKey.equals(PUBLIC_OLD_DEFAULT)) {
+            // Not refused, because data already encrypted with it would become unreadable.
+            // Data under this key must be re-encrypted with a new secret key.
+            log.error("app.encryption-key is the old public default: anyone with the repository can decrypt "
+                    + "customer data. Re-encrypt the data with a new secret key.");
+        } else if (rawKey.length() < 32) {
+            throw new IllegalStateException("app.encryption-key must be at least 32 characters");
+        }
         try {
             // Derive a stable 32-byte (256-bit) AES key from the config string via SHA-256
             AES_KEY = MessageDigest.getInstance("SHA-256")

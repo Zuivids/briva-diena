@@ -1,5 +1,6 @@
 package lv.brivadiena.backend.controller;
 
+import lv.brivadiena.backend.config.ImageUploads;
 import lv.brivadiena.backend.model.AboutPageImage;
 import lv.brivadiena.backend.repository.AboutPageImageRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +51,7 @@ public class AboutPageController {
             return ResponseEntity.badRequest().body("slotIndex must be 0, 1, or 2");
         }
         try {
-            String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filename = ImageUploads.newFilename(file);
             Path dest = Paths.get(imagesPath).toAbsolutePath().resolve(filename);
             Files.createDirectories(dest.getParent());
             file.transferTo(dest.toFile());
@@ -73,6 +74,8 @@ public class AboutPageController {
             result.put("slotIndex", slotIndex);
             result.put("path", filename);
             return ResponseEntity.ok(result);
+        } catch (ImageUploads.InvalidImageException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body("Upload failed: " + e.getMessage());
         }

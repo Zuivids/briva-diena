@@ -1,5 +1,6 @@
 package lv.brivadiena.backend.controller;
 
+import lv.brivadiena.backend.config.ImageUploads;
 import lv.brivadiena.backend.model.FutureTripsCard;
 import lv.brivadiena.backend.repository.FutureTripsCardRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,7 +92,7 @@ public class FutureTripsCardController {
     @PostMapping
     public ResponseEntity<?> uploadImage(@RequestParam("file") MultipartFile file) {
         try {
-            String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filename = ImageUploads.newFilename(file);
             Path dest = Paths.get(imagesPath).resolve(filename);
             Files.createDirectories(dest.getParent());
             file.transferTo(dest.toAbsolutePath().toFile());
@@ -107,6 +108,8 @@ public class FutureTripsCardController {
             futureTripsCardRepository.save(card);
 
             return ResponseEntity.ok(toMap(card));
+        } catch (ImageUploads.InvalidImageException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body("Upload failed: " + e.getMessage());
         }

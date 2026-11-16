@@ -1,5 +1,6 @@
 package lv.brivadiena.backend.controller;
 
+import lv.brivadiena.backend.config.ImageUploads;
 import lv.brivadiena.backend.model.FutureTripTopic;
 import lv.brivadiena.backend.repository.FutureTripTopicRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,7 +67,7 @@ public class FutureTripTopicController {
             return ResponseEntity.notFound().build();
         FutureTripTopic topic = opt.get();
         try {
-            String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filename = ImageUploads.newFilename(file);
             Path dest = Paths.get(imagesPath).resolve(filename);
             Files.createDirectories(dest.getParent());
             file.transferTo(dest.toAbsolutePath().toFile());
@@ -74,6 +75,8 @@ public class FutureTripTopicController {
             deleteImageFile(topic.getImagePath());
             topic.setImagePath(filename);
             return ResponseEntity.ok(futureTripTopicRepository.save(topic));
+        } catch (ImageUploads.InvalidImageException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body("Upload failed: " + e.getMessage());
         }

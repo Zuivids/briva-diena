@@ -3,6 +3,7 @@ package lv.brivadiena.backend.controller;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lv.brivadiena.backend.config.JwtUtil;
+import lv.brivadiena.backend.config.RateLimiter;
 import lv.brivadiena.backend.config.TotpUtil;
 import lv.brivadiena.backend.model.AdminUser;
 import lv.brivadiena.backend.repository.AdminUserRepository;
@@ -14,7 +15,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -33,6 +36,13 @@ public class AdminAuthController {
 
     @Autowired
     private TotpUtil totpUtil;
+
+    @Autowired
+    private RateLimiter rateLimiter;
+
+    /** Failed passwords and MFA codes per username before it is locked for LOCKOUT. */
+    private static final int MAX_FAILURES = 5;
+    private static final Duration LOCKOUT = Duration.ofMinutes(15);
 
     // Local/dev escape hatch only — must stay true in any deployed environment.
     @Value("${app.mfa-enabled:true}")
@@ -60,6 +70,12 @@ public class AdminAuthController {
             return ResponseEntity.badRequest().body(Map.of("error", "Username and password required"));
         }
 
+        // Counted for unknown usernames too, so a lockout does not reveal which usernames exist
+        ResponseEntity<?> locked = lockedResponse(username);
+        if (locked != null) {
+            return locked;
+        }
+
         Optional<AdminUser> userOpt = adminUserRepository.findByUsername(username);
 
         // Use constant-time comparison to prevent user enumeration via timing
@@ -67,6 +83,7 @@ public class AdminAuthController {
                 && passwordEncoder.matches(password, userOpt.get().getPasswordHash());
 
         if (!credentialsValid) {
+            recordFailure(username);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid credentials"));
         }
@@ -131,6 +148,11 @@ public class AdminAuthController {
         }
 
         String username = claims.getSubject();
+        ResponseEntity<?> locked = lockedResponse(username);
+        if (locked != null) {
+            return locked;
+        }
+
         Optional<AdminUser> userOpt = adminUserRepository.findByUsername(username);
         if (userOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -138,9 +160,12 @@ public class AdminAuthController {
 
         AdminUser user = userOpt.get();
         if (!totpUtil.verify(user.getTotpSecret(), code)) {
+            // Wrong codes count with wrong passwords: a stolen password cannot be used to guess codes
+            recordFailure(username);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid MFA code"));
         }
+        rateLimiter.reset(failureKey(username));
 
         // Activate MFA after the user successfully scans and verifies the QR code
         if (!user.isMfaEnabled()) {
@@ -153,6 +178,25 @@ public class AdminAuthController {
                 "token", accessToken,
                 "expiresIn", jwtUtil.getAccessTokenExpirySeconds()
         ));
+    }
+
+    private ResponseEntity<?> lockedResponse(String username) {
+        long retryAfter = rateLimiter.blockedFor(failureKey(username), MAX_FAILURES);
+        if (retryAfter == 0) {
+            return null;
+        }
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", Long.toString(retryAfter))
+                .body(Map.of("error", "Too many failed attempts. Try again in "
+                        + ((retryAfter + 59) / 60) + " minutes."));
+    }
+
+    private void recordFailure(String username) {
+        rateLimiter.tryAcquire(failureKey(username), MAX_FAILURES, LOCKOUT);
+    }
+
+    private static String failureKey(String username) {
+        return "login-failures:" + username.trim().toLowerCase(Locale.ROOT);
     }
 
     /** Stateless logout — client discards the token. */

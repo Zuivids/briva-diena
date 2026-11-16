@@ -1,5 +1,6 @@
 package lv.brivadiena.backend.controller;
 
+import lv.brivadiena.backend.config.ImageUploads;
 import lv.brivadiena.backend.model.Trip;
 import lv.brivadiena.backend.model.TripImage;
 import lv.brivadiena.backend.repository.TripImageRepository;
@@ -214,7 +215,7 @@ public class TripController {
         if (opt.isEmpty())
             return ResponseEntity.notFound().build();
         try {
-            String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filename = ImageUploads.newFilename(file);
             Path dest = Paths.get(imagesPath).toAbsolutePath().resolve(filename);
             Files.createDirectories(dest.getParent());
             file.transferTo(dest.toFile());
@@ -224,6 +225,8 @@ public class TripController {
             result.put("id", img.getId());
             result.put("path", filename);
             return ResponseEntity.ok(result);
+        } catch (ImageUploads.InvalidImageException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Upload failed: " + e.getMessage());
         }

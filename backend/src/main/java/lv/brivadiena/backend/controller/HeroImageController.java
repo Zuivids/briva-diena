@@ -1,5 +1,6 @@
 package lv.brivadiena.backend.controller;
 
+import lv.brivadiena.backend.config.ImageUploads;
 import lv.brivadiena.backend.model.HeroImage;
 import lv.brivadiena.backend.repository.HeroImageRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -144,7 +145,7 @@ public class HeroImageController {
     @PostMapping
     public ResponseEntity<?> uploadHeroImage(@RequestParam("file") MultipartFile file) {
         try {
-            String filename = UUID.randomUUID() + "_" + file.getOriginalFilename();
+            String filename = ImageUploads.newFilename(file);
             Path dest = Paths.get(imagesPath).resolve(filename);
             Files.createDirectories(dest.getParent());
             file.transferTo(dest.toAbsolutePath().toFile());
@@ -161,6 +162,8 @@ public class HeroImageController {
             heroImageRepository.save(hero);
 
             return ResponseEntity.ok(toMap(hero));
+        } catch (ImageUploads.InvalidImageException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body("Upload failed: " + e.getMessage());
         }

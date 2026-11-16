@@ -17,6 +17,7 @@ fi
 : "${DB_PASSWORD:?DB_PASSWORD is not set. Add it to backend/.env}"
 : "${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is not set. Add it to backend/.env}"
 : "${APP_ENCRYPTION_KEY:?APP_ENCRYPTION_KEY is not set. Add it to backend/.env — this key encrypts registration PII (personal ID / passport numbers); losing it makes existing encrypted data permanently unreadable, so it must never fall back to a default.}"
+: "${APP_JWT_SECRET:?APP_JWT_SECRET is not set. Add it to backend/.env — it signs admin login tokens; make it with: openssl rand -base64 48}"
 
 # DB is the local Docker container
 DB_HOST="localhost"
@@ -50,6 +51,9 @@ spring:
 
 server:
   port: 8080
+  # Take the visitor's IP from Nginx's X-Forwarded-For (trusted only from local/private addresses),
+  # so the per-IP rate limits apply to each visitor instead of to Nginx
+  forward-headers-strategy: native
 
 app:
   uploads-path: \${APP_UPLOADS_PATH:./uploads}
@@ -123,6 +127,8 @@ Environment="SPRING_DATASOURCE_PASSWORD=$DB_PASSWORD"
 Environment="APP_UPLOADS_PATH=/var/uploads"
 Environment="APP_IMAGES_PATH=/var/images"
 Environment="APP_ENCRYPTION_KEY=$APP_ENCRYPTION_KEY"
+Environment="APP_JWT_SECRET=$APP_JWT_SECRET"
+Environment="SERVER_FORWARD_HEADERS_STRATEGY=native"
 
 [Install]
 WantedBy=multi-user.target
