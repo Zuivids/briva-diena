@@ -24,6 +24,14 @@ DB_HOST="localhost"
 DB_PORT="3307"
 DB_NAME="${DB_NAME:-briva_diena}"
 
+# Cloudflare runs in Full (strict), so Nginx needs the Origin certificate (Cloudflare: SSL/TLS > Origin Server)
+for f in /etc/ssl/cloudflare/brivadiena.pem /etc/ssl/cloudflare/brivadiena.key; do
+    if ! sudo test -s "$f"; then
+        echo "[ERROR] Missing $f. Create a Cloudflare Origin certificate and save it there first."
+        exit 1
+    fi
+done
+
 echo ""
 echo "============================================"
 echo "  Setting up production environment"
@@ -179,6 +187,9 @@ echo "Creating Nginx reverse proxy configuration..."
 sudo tee /etc/nginx/sites-available/briva-diena > /dev/null << 'NGX_EOF'
 server {
     listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_certificate /etc/ssl/cloudflare/brivadiena.pem;
+    ssl_certificate_key /etc/ssl/cloudflare/brivadiena.key;
     server_name _;
 
     client_max_body_size 50m;
