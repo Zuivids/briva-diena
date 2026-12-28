@@ -192,7 +192,8 @@ interface TripForm {
                 <div class="input-group" style="max-width:220px">
                   <span class="input-group-text">€</span>
                   <input type="number" [(ngModel)]="form.priceEur" name="priceEur"
-                    class="form-control field-input" min="0" step="0.01" placeholder="1899" />
+                    class="form-control field-input" min="0" step="0.01" placeholder="1899"
+                    (wheel)="$any($event.target).blur()" />
                   </div>
                 </div>
                 <!-- ── 5. Duration / Available spots / Group size ── -->

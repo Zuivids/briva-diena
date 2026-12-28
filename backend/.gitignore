@@ -36,3 +36,7 @@ build/
 
 ### Production config###
 src/main/resources/application-prod.yaml
+
+### Local runtime uploads (app.images-path defaults to ./images) ###
+images/
+uploads/

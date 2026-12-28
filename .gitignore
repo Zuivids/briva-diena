@@ -10,3 +10,6 @@ SECURITY.txt
 
 # BFG cleanup reports
 ..bfg-report/
+
+# IDEs and editors (whole-repo project config, machine-local)
+.idea/
